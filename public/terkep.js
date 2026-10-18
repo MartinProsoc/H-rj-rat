@@ -97,7 +97,7 @@ function buildSocial(edition,s,saved,comments){
     form.appendChild(lab);form.appendChild(ta);form.appendChild(btn);form.appendChild(msg);
     form.addEventListener('submit',function(ev){
       ev.preventDefault();var text=ta.value.trim();if(!text)return;btn.disabled=true;msg.textContent='';
-      HJ.api('/api/comments',{method:'POST',body:{edition:edition,station:s.id,body:text}}).then(function(d){addItem(d.comment);count();ta.value=''},function(e){msg.textContent=e.message}).then(function(){btn.disabled=false});
+      HJ.api('/api/comments',{method:'POST',body:{edition:edition,station:s.id,body:text}}).then(function(d){if(d.comment){addItem(d.comment);count()}else msg.textContent=d.message;ta.value=''},function(e){msg.textContent=e.message}).then(function(){btn.disabled=false});
     });
     det.appendChild(form);
   }else{

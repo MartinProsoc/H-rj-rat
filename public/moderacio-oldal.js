@@ -15,13 +15,14 @@ function load(){
       meta.appendChild(document.createTextNode(' ('+(c.email||'nincs e-mail')+') · '+HJ.fmtDate(c.createdAt)+' · '+c.edition+' / '));
       var a=el('a',null,'megálló');a.href='/?ho='+encodeURIComponent(c.edition)+'#m-'+encodeURIComponent(c.station);meta.appendChild(a);
       li.appendChild(meta);
+      if(c.flagged)li.appendChild(el('p','flag','A szűrő visszatartotta: '+c.flagged));
       if(c.reports)li.appendChild(el('p','flag',c.reports+' jelentés'));
-      if(c.hidden)li.appendChild(el('p','flag','Elrejtve'));
+      if(c.hidden&&!c.flagged)li.appendChild(el('p','flag','Elrejtve'));
       li.appendChild(el('p','cbody',c.body));
       var row=el('div','row');
-      var hide=el('button','btn ghost',c.hidden?'Visszaállítás':'Elrejtés');hide.type='button';
+      var hide=el('button','btn ghost',c.flagged?'Megjelenhet':c.hidden?'Visszaállítás':'Elrejtés');hide.type='button';
       hide.addEventListener('click',function(){HJ.api('/api/admin/comments/'+c.id,{method:'PATCH',body:{hidden:!c.hidden}}).then(load,function(e){alert(e.message)})});
-      var keep=el('button','btn ghost','Rendben van');keep.type='button';keep.hidden=!c.reports;
+      var keep=el('button','btn ghost','Rendben van');keep.type='button';keep.hidden=!c.reports||c.hidden;
       keep.addEventListener('click',function(){HJ.api('/api/admin/comments/'+c.id,{method:'PATCH',body:{hidden:false}}).then(load,function(e){alert(e.message)})});
       var del=el('button','btn danger','Törlés');del.type='button';
       del.addEventListener('click',function(){if(confirm('Végleg törlöd?'))HJ.api('/api/comments/'+c.id,{method:'DELETE'}).then(load,function(e){alert(e.message)})});
