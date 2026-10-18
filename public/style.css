@@ -134,6 +134,7 @@ input,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px 
 .ed-incoming{margin:16px 0;border-left:6px solid #005CA5}
 .ed-incoming h3{margin:0 0 8px}
 .ed-incoming p{margin:0 0 12px}
+.ed-inlist{margin:0 0 12px;padding-left:20px;max-height:240px;overflow:auto}
 .ed-head{justify-content:space-between;margin-top:24px}
 .ed-head h3{margin:0;font:800 28px/1 var(--display)}
 .ed-list{list-style:none;padding:0;margin:14px 0;display:flex;flex-direction:column;gap:10px}

@@ -250,6 +250,9 @@ function showIncoming(){
     var ids=Object.keys(d.editions).sort().reverse(),live=ids.filter(function(id){return (state[id]||{}).published});
     var names=ids.map(function(id){var e=d.editions[id];return e.year+'. '+String(e.month||'').toLowerCase()+' ('+(e.stations||[]).length+' megálló)'});
     $('inText').textContent=names.join(', ')+'. '+(live.length?'Ez a hónap már látszik az oldalon; a Közzététellel lecseréled a mostanira.':'Közzététel után rögtön látszik az oldalon.');
+    // A megállók címei is látszanak, hogy közzététel előtt ellenőrizni lehessen, mi érkezett.
+    var ul=$('inList');ul.innerHTML='';
+    ids.forEach(function(id){(d.editions[id].stations||[]).forEach(function(st){var t=String(st.name||'').replace(/\s+/g,' ').trim();if(t)ul.appendChild(h('li',null,t))})});
     $('inPub').textContent=live.length?'Frissítés az oldalon':'Közzététel';
     $('inDraft').hidden=!!live.length;
     $('incoming').hidden=false;$('incoming').scrollIntoView();
