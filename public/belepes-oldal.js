@@ -9,7 +9,22 @@ function say(t){notice.textContent=t;notice.hidden=false}
 var hiba=q.get('hiba');
 if(hiba==='lejart')say('Ez a belépő link lejárt vagy már felhasználták. Kérj egy újat.');
 if(hiba==='google')say('A Google-belépés nem sikerült. Próbáld újra, vagy lépj be e-maillel.');
-HJ.me().then(function(u){if(u)location.replace('/fiok.html')});
+// A levélben kapott belépő link ide hoz (#belepo=…); a belépés csak a gombnyomásra történik meg,
+// hogy a levelezők automatikus linkellenőrzése ne használja el a linket.
+var m=/^#belepo=([A-Za-z0-9_-]+)$/.exec(location.hash);
+if(m){
+  var token=m[1];
+  history.replaceState(null,'',location.pathname+location.search);
+  document.getElementById('loginBox').hidden=true;
+  var box=document.getElementById('confirmBox');box.hidden=false;
+  var go=document.getElementById('confirmBtn');
+  go.addEventListener('click',function(){
+    go.disabled=true;
+    HJ.api('/api/auth/email/verify',{method:'POST',body:{token:token}}).then(function(){location.replace('/fiok.html')},function(e){
+      go.disabled=false;box.hidden=true;document.getElementById('loginBox').hidden=false;say(e.message);
+    });
+  });
+}else HJ.me().then(function(u){if(u)location.replace('/fiok.html')});
 var form=document.getElementById('emailForm');
 form.addEventListener('submit',function(ev){
   ev.preventDefault();
