@@ -30,6 +30,8 @@ A legegyszerűbb a **Térképszerkesztő** a weboldalon (`/szerkeszto.html`, a F
 2. **+ Új megálló**: nap, rövid név, vonal (kettő = átszállás), 1–2 mondat, forrás. A térképet az oldal magától rendezi el (a vonalak oszlopok, a megállók időrendben).
 3. **Közzététel**: ettől látszik az oldalon. Ha ez a legújabb hónap, másnap reggel értesítőt kapnak a feliratkozók. A **Visszavonás** elrejti.
 
+**Egy gombbal a claude.ai-os Hírjárat-szerkesztőből:** ott a Közzététel fülön (vagy a „Kiadás és mentések” résznél) a **Küldés a weboldalra** gomb megnyitja ezt az oldalt, a hónap térképével a linkben (`#kuldes=…`, tömörítve, képek nélkül). Az oldal tetején megjelenik, mi érkezett, és a **Közzététel** gombbal élesíted (vagy piszkozatként mented). Ha a böngésző nem nyit új lapot, a szerkesztőből kimásolt link a „Link beillesztése” gombbal is megadható. Belépés nélkül az oldal megjegyzi a küldött hónapot, és belépés után felajánlja.
+
 A Hírjárat-szerkesztő „Biztonsági mentés” fájlja is betölthető ugyanott (a „Mentés betöltése” résznél); ilyenkor a saját elrendezése megmarad, amíg nem módosítasz rajta megállót.
 
 A szerkesztő a hónapokat az adatbázisban tárolja. A `public/adatok/terkep.json` (most a kitalált októberi minta) csak tartalék: ami a szerkesztőben is megvan ugyanarra a hónapra, az nyer, és a szerkesztőben a tárolóból jött hónap el is rejthető.
