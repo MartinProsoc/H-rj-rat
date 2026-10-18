@@ -34,7 +34,7 @@ function load(){
 load();
 
 // Az adatkezelési tájékoztató változásáról szóló levél csak a szerkesztő jóváhagyása után megy ki.
-var pol=document.getElementById('policy'),polGo=document.getElementById('policyGo');
+var pol=document.getElementById('policy'),polGo=document.getElementById('policyGo'),polEdit=document.getElementById('policyEdit'),polForm=document.getElementById('policyForm');
 function showPolicy(d){
   var p=d.pending;if(!p){pol.hidden=true;return}
   pol.hidden=false;
@@ -42,6 +42,35 @@ function showPolicy(d){
   var ul=document.getElementById('policyItems');ul.innerHTML='';
   p.items.forEach(function(t){ul.appendChild(el('li',null,t))});
   var st=document.getElementById('policyState');
+  var prev=document.getElementById('policyPreview');
+  prev.srcdoc=d.pending.preview||'';
+  prev.onload=function(){try{prev.style.height=prev.contentDocument.body.scrollHeight+'px'}catch(e){}};
+  polEdit.hidden=!!p.approved;
+  polForm.hidden=true;
+  document.getElementById('pmReset').hidden=!p.mail.edited;
+  polEdit.onclick=function(){
+    var m=p.mail;
+    document.getElementById('pmSubject').value=m.subject;
+    document.getElementById('pmTitle').value=m.title;
+    document.getElementById('pmIntro').value=m.intro;
+    document.getElementById('pmItems').value=m.items.join('\n');
+    document.getElementById('pmOutro').value=m.outro;
+    polForm.hidden=false;document.getElementById('pmSubject').focus();
+  };
+  polForm.onsubmit=function(ev){
+    ev.preventDefault();
+    var mail={
+      subject:document.getElementById('pmSubject').value,title:document.getElementById('pmTitle').value,
+      intro:document.getElementById('pmIntro').value,outro:document.getElementById('pmOutro').value,
+      items:document.getElementById('pmItems').value.split('\n')
+    };
+    HJ.api('/api/admin/policy',{method:'POST',body:{version:p.version,mail:mail}}).then(showPolicy,function(e){alert(e.message)});
+  };
+  document.getElementById('pmCancel').onclick=function(){polForm.hidden=true};
+  document.getElementById('pmReset').onclick=function(){
+    if(!confirm('Visszaállítod az alapszöveget? A módosításaid elvesznek.'))return;
+    HJ.api('/api/admin/policy',{method:'POST',body:{version:p.version,mail:'alap'}}).then(showPolicy,function(e){alert(e.message)});
+  };
   if(p.approved){
     polGo.hidden=true;
     st.textContent=p.sent>=p.recipients?'Kész: mind a '+p.recipients+' fiók megkapta a levelet.':'Jóváhagyva. Eddig '+p.sent+' / '+p.recipients+' fiók kapta meg. A levelek minden reggel 9–10 óra körül mennek ki, napi legfeljebb 80.';
