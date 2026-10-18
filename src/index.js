@@ -5,7 +5,7 @@ import { checkComment, checkName } from './szuro.js';
 
 const SESSION_COOKIE = 'hj_session';
 const SESSION_DAYS = 90;
-const LOGIN_LINK_MINUTES = 20;
+const LOGIN_LINK_MINUTES = 15;
 const COMMENT_MAX = 1000;
 const NAME_MAX = 40;
 const FAVORITES_MAX = 500;
@@ -349,7 +349,9 @@ async function api(req, env, url) {
     const token = randomToken();
     await env.DB.prepare('INSERT INTO login_tokens (id, email, expires_at) VALUES (?, ?, ?)')
       .bind(await sha256(token), email, now() + LOGIN_LINK_MINUTES * 60000).run();
-    const link = `${url.origin}/api/auth/email/verify?token=${token}`;
+    // A link címe fix (SITE_URL), nem a kérés Host fejlécéből jön. A kulcs a # után van: azt a böngésző nem
+    // küldi el a szervernek, és a belépéshez még egy gombnyomás kell, így a levelezők linkellenőrzője nem lépteti be magát.
+    const link = `${env.SITE_URL || url.origin}/belepes.html#belepo=${token}`;
     try {
       await sendEmail(env, email, 'Belépés a Hírjáratra',
         `Kattints erre a linkre a belépéshez (${LOGIN_LINK_MINUTES} percig érvényes): ${link}\n\nHa nem te kérted, hagyd figyelmen kívül ezt a levelet.`,
@@ -366,14 +368,22 @@ async function api(req, env, url) {
     return json({ ok: true });
   }
 
+  // A régi (GET-es) belépő linkek a belépés oldalra visznek, ott kell megnyomni a gombot.
   if (path === '/api/auth/email/verify' && method === 'GET') {
     const token = url.searchParams.get('token') || '';
+    return redirect(`/belepes.html#belepo=${encodeURIComponent(token)}`);
+  }
+
+  if (path === '/api/auth/email/verify' && method === 'POST') {
+    const body = await readJson(req);
+    const token = String(body && body.token || '');
+    if (!token) return err(400, 'Hiányzó belépő link.');
     const id = await sha256(token);
     const row = await env.DB.prepare('SELECT * FROM login_tokens WHERE id = ?').bind(id).first();
     await env.DB.prepare('DELETE FROM login_tokens WHERE id = ? OR expires_at < ?').bind(id, now()).run();
-    if (!row || row.expires_at < now()) return redirect('/belepes.html?hiba=lejart');
+    if (!row || row.expires_at < now()) return err(410, 'Ez a belépő link lejárt vagy már felhasználták. Kérj egy újat.');
     const user = await upsertUser(env, { email: row.email });
-    return redirect('/fiok.html', { 'set-cookie': await startSession(env, user.id) });
+    return json({ ok: true }, 200, { 'set-cookie': await startSession(env, user.id) });
   }
 
   // --- belépés Google-lel ---

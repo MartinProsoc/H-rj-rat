@@ -33,6 +33,11 @@
   <h1>Belépés</h1>
   <p>Fiókkal hozzászólhatsz a megállókhoz, elmentheted a kedvenceidet, és szólunk, ha megjelent az új térkép. Ha még nincs fiókod, az első belépéskor létrejön.</p>
   <p class="notice" id="notice" hidden></p>
+  <div id="confirmBox" hidden>
+    <p>Megjött a belépő linked. Nyomd meg a gombot a belépéshez.</p>
+    <button class="btn" id="confirmBtn" type="button">Belépés</button>
+  </div>
+  <div id="loginBox">
   <a class="btn google" href="/api/auth/google">Belépés Google-fiókkal</a>
   <p class="or">vagy</p>
   <form id="emailForm" class="stack">
@@ -41,6 +46,7 @@
     <button class="btn" type="submit">Belépő link küldése</button>
     <p class="hint">Küldünk egy linket, azzal jelszó nélkül beléphetsz.</p>
   </form>
+  </div>
   <p class="hint">A belépéssel elfogadod a <a href="/feltetelek.html">felhasználási feltételeket</a> és a <a href="/feltetelek.html#hozzaszolasok">hozzászólási szabályokat</a>. Hogy mit tárolunk, azt az <a href="/adatvedelem.html">adatkezelési tájékoztató</a> írja le.</p>
 </main>
 <footer class="foot"><div class="wrap">
