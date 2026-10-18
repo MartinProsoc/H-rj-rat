@@ -7,6 +7,7 @@ Oldal a hirjarat.hu-ra. A nyitóoldal a hónap metrótérképe, alatta a megáll
 | Fájl | Mire való |
 |---|---|
 | `public/index.html` | Nyitóoldal: térkép, jelmagyarázat, megállók, Instagram-gomb |
+| `public/terkep-rajz.js`, `public/szerkeszto.html` (+ `szerkeszto-oldal.js`) | A térkép rajzolása; a térképszerkesztő |
 | `public/terkep.js` | Kirajzolja a térképet a `public/adatok/terkep.json`-ból, a megállók alá a Mentés gombot és a hozzászólásokat |
 | `public/belepes.html`, `fiok.html`, `moderacio.html` (+ `*-oldal.js`, `fiok.js`) | Belépés, Fiókom, hozzászólások moderálása |
 | `src/index.js` | A szerver (Cloudflare Worker): belépés, hozzászólások, mentések, értesítő. Az adatbázis (D1) tábláit magától létrehozza. |
@@ -23,14 +24,15 @@ Első beállítás a Cloudflare-en: Create an app → Continue with GitHub → e
 
 ## Havi frissítés
 
-1. A Hírjárat-szerkesztőben: **Biztonsági mentés** (letölt egy `hirjarat-mentes-ÉÉÉÉ-HH-NN.json` fájlt).
-2. Nevezd át `terkep.json`-ra, és cseréld le vele a `public/adatok/terkep.json`-t (GitHubon: `public/adatok` mappa → Add file → Upload files), vagy dobd be a Hírjárat projektbe, és Claude feltölti.
+A legegyszerűbb a **Térképszerkesztő** a weboldalon (`/szerkeszto.html`, a Fiókom oldalról is elérhető; csak az `ADMIN_EMAILS`-ben szereplő címekkel):
 
-Az oldal mindig a legújabb hónapot mutatja, a korábbiak a „Korábbi térképek” listából érhetők el.
+1. **+ Új hónap**: év és hónap, a négy vonal (Politika, Gazdaság, Tudomány, Kultúra) magától létrejön.
+2. **+ Új megálló**: nap, rövid név, vonal (kettő = átszállás), 1–2 mondat, forrás. A térképet az oldal magától rendezi el (a vonalak oszlopok, a megállók időrendben).
+3. **Közzététel**: ettől látszik az oldalon. Ha ez a legújabb hónap, másnap reggel értesítőt kapnak a feliratkozók. A **Visszavonás** elrejti.
 
-Amit a weboldal kihagy: a szerkesztőben piszkozatnak jelölt megállókat, és minden szöveget, amelyben még `[szögletes zárójeles]` helyőrző van (például `[MÉDIUM]`). Az Instagram-gomb akkor jelenik meg, ha a szerkesztőben a fióknév ki van töltve.
+A Hírjárat-szerkesztő „Biztonsági mentés” fájlja is betölthető ugyanott (a „Mentés betöltése” résznél); ilyenkor a saját elrendezése megmarad, amíg nem módosítasz rajta megállót.
 
-Figyelem: a biztonsági mentésbe a feltöltött képek is belekerülnek, ezért nagy lehet. A Cloudflare egy fájlnál legfeljebb 25 MB-ot enged.
+A szerkesztő a hónapokat az adatbázisban tárolja. A `public/adatok/terkep.json` (most a kitalált októberi minta) csak tartalék: ami a szerkesztőben is megvan ugyanarra a hónapra, az nyer, és a szerkesztőben a tárolóból jött hónap el is rejthető.
 
 ## Fiókok beállítása
 

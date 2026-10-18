@@ -60,6 +60,11 @@ const SCHEMA = [
     user_id TEXT NOT NULL,
     version TEXT NOT NULL,
     PRIMARY KEY (user_id, version))`,
+  `CREATE TABLE IF NOT EXISTS editions (
+    id TEXT PRIMARY KEY,
+    data TEXT NOT NULL,
+    published INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL)`,
@@ -412,6 +417,39 @@ async function api(req, env, url) {
     return json({ ok: true });
   }
 
+  // --- havi térképek (a weboldal-szerkesztőből) ---
+  if (path === '/api/terkep' && method === 'GET') {
+    return json(await loadMaps(env, false), 200, { 'cache-control': 'no-cache' });
+  }
+  if (path === '/api/admin/editions' && method === 'GET') {
+    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    const { results } = await env.DB.prepare('SELECT id, published, updated_at FROM editions').all();
+    const maps = await loadMaps(env, true);
+    const state = {};
+    results.forEach((r) => { state[r.id] = { published: !!r.published, updatedAt: r.updated_at }; });
+    return json({ editions: maps.editions, state });
+  }
+  m = path.match(/^\/api\/admin\/editions\/(\d{4}-\d{2})$/);
+  if (m && (method === 'PUT' || method === 'DELETE')) {
+    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    if (method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM editions WHERE id = ?').bind(m[1]).run();
+      return json({ ok: true });
+    }
+    const body = await readJson(req) || {};
+    const ed = cleanEdition(body.data, m[1]);
+    if (!ed) return err(400, 'Hibás térképadat.');
+    const text = JSON.stringify(ed);
+    if (text.length > 300000) return err(413, 'Túl nagy a térkép (képek nélkül legfeljebb 300 KB).');
+    const published = body.published === undefined ? null : (body.published ? 1 : 0);
+    await env.DB.prepare(
+      `INSERT INTO editions (id, data, published, updated_at) VALUES (?, ?, COALESCE(?, 0), ?)
+       ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at,
+       published = COALESCE(?, editions.published)`
+    ).bind(m[1], text, published, now(), published).run();
+    return json({ ok: true });
+  }
+
   if (path === '/api/admin/policy' && (method === 'GET' || method === 'POST')) {
     if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
     const p = await syncPolicy(env);
@@ -432,6 +470,38 @@ async function api(req, env, url) {
   }
 
   return err(404, 'Nincs ilyen végpont.');
+}
+
+// ---------- havi térképek ----------
+
+// A tárolóban lévő adatok/terkep.json és a szerkesztőben mentett hónapok együtt; azonos hónapnál a szerkesztőé nyer.
+// A nyilvános oldal csak a közzétett hónapokat látja, a szerkesztő a piszkozatokat is.
+async function loadMaps(env, withDrafts) {
+  let base = { editions: {} };
+  try {
+    const res = await env.ASSETS.fetch('https://hirjarat.hu/adatok/terkep.json');
+    if (res.ok) base = await res.json();
+  } catch {}
+  const editions = { ...(base.editions || {}) };
+  if (env.DB) {
+    await ensureSchema(env);
+    // Ha egy hónap a szerkesztőben van, de nincs közzétéve, a nyilvános oldalon a tárolóbeli változata sem látszik.
+    const { results } = await env.DB.prepare('SELECT id, data, published FROM editions').all();
+    for (const r of results) {
+      if (!withDrafts && !r.published) { delete editions[r.id]; continue; }
+      try { editions[r.id] = JSON.parse(r.data); } catch {}
+    }
+  }
+  return { app: 'hirjarat', v: 1, editions };
+}
+
+// Csak a térképhez szükséges, ismert alakú adatot tároljuk el.
+function cleanEdition(ed, id) {
+  if (!ed || typeof ed !== 'object' || !Array.isArray(ed.lines) || !Array.isArray(ed.stations)) return null;
+  if (ed.lines.length > 12 || ed.stations.length > 80) return null;
+  const out = { ...ed, id };
+  delete out.images;
+  return out;
 }
 
 // ---------- értesítő az új havi térképről ----------
@@ -478,7 +548,7 @@ async function notifyPolicyChange(env, budget) {
   const site = env.SITE_URL || 'https://hirjarat.hu';
   const items = (Array.isArray(change.valtozasok) ? change.valtozasok : []).map(String);
   const effective = String(change.hatalyos || '');
-  const intro = 'Módosítottuk az adatkezelési tájékoztatónkat' + (effective ? `, az új szöveg ${effective}-tól hatályos.` : '.');
+  const intro = 'Módosítottuk az adatkezelési tájékoztatónkat.' + (effective ? ` Az új szöveg hatályos: ${effective}` : '');
   const outro = 'Ha nem értesz egyet a változással, a fiókodat a Fiókom oldalon bármikor törölheted. Kérdés esetén írj a support@hirjarat.hu címre.';
   let sent = 0;
   for (const u of results) {
@@ -536,9 +606,7 @@ async function cleanupInactive(env, budget) {
 
 async function notifyNewEdition(env, budget) {
   await ensureSchema(env);
-  const res = await env.ASSETS.fetch('https://hirjarat.hu/adatok/terkep.json');
-  if (!res.ok) return;
-  const data = await res.json();
+  const data = await loadMaps(env, false);
   const ids = Object.keys(data.editions || {}).sort();
   const latest = ids[ids.length - 1];
   if (!latest) return;
