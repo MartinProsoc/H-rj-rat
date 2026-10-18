@@ -1,7 +1,8 @@
 {
-  "verzio": "2026-10-18-teszt",
+  "verzio": "2026-10-18-2",
   "hatalyos": "2026. október 18.",
   "valtozasok": [
-    "TESZT: ez csak próba, a gomb kipróbálásához. Ne hagyd jóvá, hamarosan visszaállítjuk."
+    "Ha egy évig nem lépsz be, a fiókodat a hozzászólásaiddal és mentéseiddel együtt automatikusan töröljük. Előtte 30 nappal e-mailben szólunk, és egy belépéssel megtarthatod.",
+    "Ehhez eltároljuk, melyik nap használtad utoljára a fiókodat."
   ]
 }
