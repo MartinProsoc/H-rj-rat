@@ -6,6 +6,9 @@ const SESSION_DAYS = 90;
 const LOGIN_LINK_MINUTES = 20;
 const COMMENT_MAX = 1000;
 const NAME_MAX = 40;
+// A régóta nem használt fiókok törlése: ennyi nap után, előtte WARN_DAYS nappal figyelmeztető levél.
+const INACTIVE_DAYS = 365;
+const WARN_DAYS = 30;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -14,7 +17,9 @@ const SCHEMA = [
     google_sub TEXT UNIQUE,
     name TEXT NOT NULL,
     notify INTEGER NOT NULL DEFAULT 1,
-    created_at INTEGER NOT NULL)`,
+    created_at INTEGER NOT NULL,
+    last_seen INTEGER,
+    warned_at INTEGER)`,
   `CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -60,9 +65,19 @@ const SCHEMA = [
     value TEXT NOT NULL)`,
 ];
 
+// Később hozzáadott oszlopok: a régi adatbázisban pótoljuk őket (ha már megvannak, a hibát elnyeljük).
+const COLUMNS = [
+  'ALTER TABLE users ADD COLUMN last_seen INTEGER',
+  'ALTER TABLE users ADD COLUMN warned_at INTEGER',
+];
+
 let schemaReady = null;
 function ensureSchema(env) {
-  if (!schemaReady) schemaReady = env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s))).catch((e) => { schemaReady = null; throw e; });
+  if (!schemaReady) {
+    schemaReady = env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)))
+      .then(() => Promise.all(COLUMNS.map((c) => env.DB.prepare(c).run().catch(() => {}))))
+      .catch((e) => { schemaReady = null; throw e; });
+  }
   return schemaReady;
 }
 
@@ -119,9 +134,26 @@ async function currentUser(req, env) {
   const token = getCookie(req, SESSION_COOKIE);
   if (!token) return null;
   const id = await sha256(token);
-  return env.DB.prepare(
+  const user = await env.DB.prepare(
     'SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?'
   ).bind(id, now()).first();
+  // Naponta egyszer feljegyezzük, hogy használja a fiókot; ezzel a törlési figyelmeztetés is lekerül.
+  if (user && (!user.last_seen || user.last_seen < now() - 86400000 || user.warned_at)) {
+    await env.DB.prepare('UPDATE users SET last_seen = ?, warned_at = NULL WHERE id = ?').bind(now(), user.id).run();
+  }
+  return user;
+}
+
+async function deleteUser(env, userId) {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM reports WHERE user_id = ? OR comment_id IN (SELECT id FROM comments WHERE user_id = ?)').bind(userId, userId),
+    env.DB.prepare('DELETE FROM comments WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM favorites WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM notified WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM policy_notified WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
+  ]);
 }
 
 async function startSession(env, userId) {
@@ -288,13 +320,7 @@ async function api(req, env, url) {
 
   if (path === '/api/me' && method === 'DELETE') {
     if (!user) return err(401, 'Ehhez be kell lépned.');
-    await env.DB.batch([
-      env.DB.prepare('DELETE FROM reports WHERE user_id = ? OR comment_id IN (SELECT id FROM comments WHERE user_id = ?)').bind(user.id, user.id),
-      env.DB.prepare('DELETE FROM comments WHERE user_id = ?').bind(user.id),
-      env.DB.prepare('DELETE FROM favorites WHERE user_id = ?').bind(user.id),
-      env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
-      env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
-    ]);
+    await deleteUser(env, user.id);
     return json({ ok: true }, 200, { 'set-cookie': cookie(SESSION_COOKIE, '', 0) });
   }
 
@@ -471,8 +497,41 @@ async function notifyPolicyChange(env, budget) {
 // a maradékból az új térkép értesítője (a belépő linkeknek is marad hely).
 async function dailyMail(env) {
   const perDay = Number(env.NOTIFY_DAILY_MAX || 80);
-  const sent = await notifyPolicyChange(env, perDay);
+  let sent = await notifyPolicyChange(env, perDay);
+  sent += await cleanupInactive(env, perDay - sent);
   await notifyNewEdition(env, perDay - sent);
+}
+
+// Aki INACTIVE_DAYS óta nem használta a fiókját, azt WARN_DAYS nappal előtte figyelmeztetjük, aztán töröljük.
+// Ha a figyelmeztetés nem ment ki (például elfogyott a napi keret), nem törlünk.
+async function cleanupInactive(env, budget) {
+  await ensureSchema(env);
+  const day = 86400000;
+  const active = 'COALESCE(last_seen, created_at)';
+  const { results: gone } = await env.DB.prepare(
+    `SELECT id FROM users WHERE ${active} < ? AND warned_at IS NOT NULL AND warned_at < ? LIMIT 200`
+  ).bind(now() - INACTIVE_DAYS * day, now() - (WARN_DAYS - 2) * day).all();
+  for (const u of gone) await deleteUser(env, u.id);
+  if (budget <= 0) return 0;
+  const { results } = await env.DB.prepare(
+    `SELECT id, email FROM users WHERE email IS NOT NULL AND warned_at IS NULL AND ${active} < ? ORDER BY ${active} LIMIT ?`
+  ).bind(now() - (INACTIVE_DAYS - WARN_DAYS) * day, budget).all();
+  const site = env.SITE_URL || 'https://hirjarat.hu';
+  const lines = [
+    `Régóta nem jártál a Hírjáraton bejelentkezve. Ha ${WARN_DAYS} napon belül nem lépsz be, a fiókodat a hozzászólásaiddal és mentéseiddel együtt töröljük.`,
+    'Ha meg akarod tartani, csak lépj be (vagy nyisd meg az oldalt, ha még be vagy jelentkezve). Ha nem kell, nincs teendőd.',
+  ];
+  let sent = 0;
+  for (const u of results) {
+    try {
+      await sendEmail(env, u.email, 'Törlődik a Hírjárat-fiókod, ha nem lépsz be',
+        `${lines.join('\n\n')}\n\nBelépés: ${site}/belepes.html`,
+        mailHtml('Megtartod a fiókodat?', lines, { url: `${site}/belepes.html?vissza=%2Ffiok.html`, label: 'Belépek' }));
+      await env.DB.prepare('UPDATE users SET warned_at = ? WHERE id = ?').bind(now(), u.id).run();
+      sent++;
+    } catch (e) { console.error('inactive warn failed', e && e.message); break; }
+  }
+  return sent;
 }
 
 async function notifyNewEdition(env, budget) {
