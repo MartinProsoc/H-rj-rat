@@ -48,6 +48,13 @@ Az értesítő minden nap 8:00-kor (UTC) megnézi, van-e új hónap a `terkep.js
 
 Helyi kipróbálás: `npx wrangler dev --var DEV_LOGIN_LINKS:1 --var ADMIN_EMAILS:te@pelda.hu`. Ha nincs Resend-kulcs, a belépő link a belépés oldalon jelenik meg.
 
+## Az adatkezelési tájékoztató módosítása
+
+1. Írd át a `public/adatvedelem.html`-t, és benne a „Hatályos:” dátumot.
+2. A `public/adatok/adatvedelem-valtozas.json`-ban írd át a `verzio`-t (pl. a mai dátumra), a `hatalyos` dátumot, és a `valtozasok` listába írd be röviden, mi változik.
+
+A következő reggel 8-kor (UTC) az oldal minden fióknak levelet küld a változásról, a napi keretből (lásd fent), a tájékoztató linkjével. Akik a változás után regisztráltak, nem kapnak levelet. Ha a változás új adatkezelési célt vagy új adatfeldolgozót hoz, érdemes legalább pár nappal a hatálybalépés előtt kiküldeni.
+
 ## Teendők
 
 - [x] Kapcsolat rész kitöltése a `public/rolunk.html`-ben (support@hirjarat.hu).
@@ -55,7 +62,7 @@ Helyi kipróbálás: `npx wrangler dev --var DEV_LOGIN_LINKS:1 --var ADMIN_EMAIL
 - [x] A hirjarat.hu a Cloudflare-en van (névszerverek átírva).
 - [x] A `hirjarat` Worker-hez saját domainként: `hirjarat.hu` és `www.hirjarat.hu`.
 - [x] Cloudflare Email Routing: `support@` és `info@hirjarat.hu` → Gmail.
-- [ ] Resend: fiók, a `hirjarat.hu` domain hitelesítése, `RESEND_API_KEY` secret.
-- [ ] Google belépés: OAuth kliens, `GOOGLE_CLIENT_ID` és `GOOGLE_CLIENT_SECRET` secret.
-- [ ] `ADMIN_EMAILS` secret a szerkesztő e-mail-címével.
+- [x] Resend: fiók, a `hirjarat.hu` domain hitelesítése, `RESEND_API_KEY` secret.
+- [x] Google belépés: OAuth kliens, `GOOGLE_CLIENT_ID` és `GOOGLE_CLIENT_SECRET` secret.
+- [x] `ADMIN_EMAILS` secret a szerkesztő e-mail-címével.
 - [ ] Apple-belépés (később; évi 99 dolláros Apple fejlesztői fiók kell hozzá).

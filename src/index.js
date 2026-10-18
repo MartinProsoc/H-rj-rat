@@ -51,6 +51,10 @@ const SCHEMA = [
     user_id TEXT NOT NULL,
     edition TEXT NOT NULL,
     PRIMARY KEY (user_id, edition))`,
+  `CREATE TABLE IF NOT EXISTS policy_notified (
+    user_id TEXT NOT NULL,
+    version TEXT NOT NULL,
+    PRIMARY KEY (user_id, version))`,
   `CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL)`,
@@ -387,7 +391,63 @@ async function api(req, env, url) {
 
 // ---------- értesítő az új havi térképről ----------
 
-async function notifyNewEdition(env) {
+// Az adatkezelési tájékoztató változásáról minden fióknak szólunk (ez nem hírlevél, ezért nem függ az
+// értesítő beállításától). A változást a public/adatok/adatvedelem-valtozas.json írja le; ha abban
+// új verzió jelenik meg, a fiókok a napi keretből kapják meg a levelet. Visszaadja, hány levél ment ki.
+async function notifyPolicyChange(env, budget) {
+  await ensureSchema(env);
+  const res = await env.ASSETS.fetch('https://hirjarat.hu/adatok/adatvedelem-valtozas.json');
+  if (!res.ok) return 0;
+  const change = await res.json();
+  const version = String(change.verzio || '');
+  if (!version) return 0;
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'policy_version'").first();
+  // Az első futáskor a kint lévő változatot mindenki már ismeri (a regisztrációkor ezt fogadta el).
+  if (!row) {
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('policy_version', ?)").bind(version).run();
+    return 0;
+  }
+  if (row.value !== version) {
+    // Aki ezután regisztrál, már az új szöveget látja, neki nem kell levél.
+    await env.DB.batch([
+      env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'policy_version'").bind(version),
+      env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('policy_since', ?)").bind(String(Date.now())),
+      env.DB.prepare('DELETE FROM policy_notified WHERE version != ?').bind(version),
+    ]);
+  }
+  const since = await env.DB.prepare("SELECT value FROM settings WHERE key = 'policy_since'").first();
+  if (!since || budget <= 0) return 0;
+  const { results } = await env.DB.prepare(
+    `SELECT id, email FROM users WHERE email IS NOT NULL AND created_at < ?
+     AND id NOT IN (SELECT user_id FROM policy_notified WHERE version = ?) ORDER BY created_at LIMIT ?`
+  ).bind(Number(since.value), version, budget).all();
+  const site = env.SITE_URL || 'https://hirjarat.hu';
+  const items = (Array.isArray(change.valtozasok) ? change.valtozasok : []).map(String);
+  const effective = String(change.hatalyos || '');
+  const intro = 'Módosítottuk az adatkezelési tájékoztatónkat' + (effective ? `, az új szöveg ${effective}-tól hatályos.` : '.');
+  const outro = 'Ha nem értesz egyet a változással, a fiókodat a Fiókom oldalon bármikor törölheted. Kérdés esetén írj a support@hirjarat.hu címre.';
+  let sent = 0;
+  for (const u of results) {
+    try {
+      await sendEmail(env, u.email, 'Változik a Hírjárat adatkezelési tájékoztatója',
+        `${intro}\n\nMi változik:\n${items.map((i) => '- ' + i).join('\n')}\n\nA teljes szöveg: ${site}/adatvedelem.html\n\n${outro}`,
+        mailHtml('Változik az adatkezelési tájékoztató', [intro, ...items.map((i) => '• ' + i), outro], { url: `${site}/adatvedelem.html`, label: 'A tájékoztató elolvasása' }));
+      await env.DB.prepare('INSERT OR IGNORE INTO policy_notified (user_id, version) VALUES (?, ?)').bind(u.id, version).run();
+      sent++;
+    } catch (e) { console.error('policy notify failed', e && e.message); break; }
+  }
+  return sent;
+}
+
+// Az ingyenes levélküldő naponta 100 levelet enged: a napi keretből előbb a tájékoztató-változás megy,
+// a maradékból az új térkép értesítője (a belépő linkeknek is marad hely).
+async function dailyMail(env) {
+  const perDay = Number(env.NOTIFY_DAILY_MAX || 80);
+  const sent = await notifyPolicyChange(env, perDay);
+  await notifyNewEdition(env, perDay - sent);
+}
+
+async function notifyNewEdition(env, budget) {
   await ensureSchema(env);
   const res = await env.ASSETS.fetch('https://hirjarat.hu/adatok/terkep.json');
   if (!res.ok) return;
@@ -413,13 +473,12 @@ async function notifyNewEdition(env) {
       env.DB.prepare('DELETE FROM notified WHERE edition != ?').bind(latest),
     ]);
   }
-  // Az ingyenes levélküldő naponta 100 levelet enged, ezért naponta csak egy adagot küldünk ki,
-  // a maradék a következő napokon megy (a belépő linkeknek is marad hely).
-  const perDay = Number(env.NOTIFY_DAILY_MAX || 80);
+  // Aki ma nem fért bele a keretbe, a következő napokon kapja meg.
+  if (budget <= 0) return;
   const { results } = await env.DB.prepare(
     `SELECT id, email FROM users WHERE notify = 1 AND email IS NOT NULL
      AND id NOT IN (SELECT user_id FROM notified WHERE edition = ?) ORDER BY created_at LIMIT ?`
-  ).bind(latest, perDay).all();
+  ).bind(latest, budget).all();
   const title = String(ed.title || `${ed.month} vonalai`);
   const site = env.SITE_URL || 'https://hirjarat.hu';
   for (const u of results) {
@@ -443,6 +502,6 @@ export default {
     return env.ASSETS.fetch(req);
   },
   async scheduled(event, env, ctx) {
-    if (env.DB) ctx.waitUntil(notifyNewEdition(env));
+    if (env.DB) ctx.waitUntil(dailyMail(env));
   },
 };
