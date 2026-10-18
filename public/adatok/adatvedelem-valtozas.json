@@ -1,8 +1,7 @@
 {
-  "verzio": "2026-10-18-2",
+  "verzio": "2026-10-18-3",
   "hatalyos": "2026. október 18.",
   "valtozasok": [
-    "Ha egy évig nem lépsz be, a fiókodat a hozzászólásaiddal és mentéseiddel együtt automatikusan töröljük. Előtte 30 nappal e-mailben szólunk, és egy belépéssel megtarthatod.",
-    "Ehhez eltároljuk, melyik nap használtad utoljára a fiókodat."
+    "Leírtuk, hogy az adatbázisról automatikus biztonsági mentés készül: a törölt adatok ebben még legfeljebb 30 napig megmaradhatnak, utána onnan is végleg törlődnek."
   ]
 }
