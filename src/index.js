@@ -8,6 +8,7 @@ const SESSION_DAYS = 90;
 const LOGIN_LINK_MINUTES = 20;
 const COMMENT_MAX = 1000;
 const NAME_MAX = 40;
+const FAVORITES_MAX = 500;
 // A régóta nem használt fiókok törlése: ennyi nap után, előtte WARN_DAYS nappal figyelmeztető levél.
 const INACTIVE_DAYS = 365;
 const WARN_DAYS = 30;
@@ -323,7 +324,9 @@ async function api(req, env, url) {
     const body = await readJson(req);
     const email = String(body && body.email || '').trim().toLowerCase();
     if (!validEmail(email)) return err(400, 'Ez nem tűnik érvényes e-mail-címnek.');
-    if (await limited(env, 'mail:' + email, 3, 15 * 60000) || await limited(env, 'mailip:' + ip, 10, 60 * 60000))
+    // Napi korlát is kell: a levélküldő naponta 100 levelet enged, és egy gépről se lehessen ezt elhasználni.
+    if (await limited(env, 'mail:' + email, 3, 15 * 60000) || await limited(env, 'mailip:' + ip, 10, 60 * 60000)
+      || await limited(env, 'mailipday:' + ip, 20, 24 * 60 * 60000))
       return err(429, 'Túl sok próbálkozás. Várj egy kicsit, és próbáld újra.');
     const token = randomToken();
     await env.DB.prepare('INSERT INTO login_tokens (id, email, expires_at) VALUES (?, ?, ?)')
@@ -472,6 +475,9 @@ async function api(req, env, url) {
   m = path.match(/^\/api\/comments\/(\d+)\/report$/);
   if (m && method === 'POST') {
     if (!user) return err(401, 'A jelzéshez be kell lépned.');
+    const c = await env.DB.prepare('SELECT id FROM comments WHERE id = ? AND hidden = 0').bind(+m[1]).first();
+    if (!c) return err(404, 'Nincs ilyen hozzászólás.');
+    if (await limited(env, 'report:' + user.id, 30, 60 * 60000)) return err(429, 'Most túl sokat jeleztél. Próbáld újra egy kicsit később.');
     await env.DB.prepare('INSERT OR IGNORE INTO reports (comment_id, user_id, created_at) VALUES (?, ?, ?)').bind(+m[1], user.id, now()).run();
     return json({ ok: true });
   }
@@ -488,6 +494,8 @@ async function api(req, env, url) {
     const body = await readJson(req) || {};
     if (!validKey(body.edition) || !validKey(body.station)) return err(400, 'Hiányzó megálló.');
     if (method === 'POST') {
+      const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM favorites WHERE user_id = ?').bind(user.id).first();
+      if (n.n >= FAVORITES_MAX) return err(400, `Legfeljebb ${FAVORITES_MAX} megállót menthetsz. Törölj néhányat a Fiókom oldalon.`);
       await env.DB.prepare('INSERT OR IGNORE INTO favorites (user_id, edition, station, created_at) VALUES (?, ?, ?, ?)').bind(user.id, body.edition, body.station, now()).run();
     } else {
       await env.DB.prepare('DELETE FROM favorites WHERE user_id = ? AND edition = ? AND station = ?').bind(user.id, body.edition, body.station).run();
@@ -833,6 +841,7 @@ const PAGE_HEADERS = {
   'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'",
   'x-frame-options': 'DENY',
   'permissions-policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+  'strict-transport-security': 'max-age=31536000',
   'cache-control': 'no-cache',
 };
 
