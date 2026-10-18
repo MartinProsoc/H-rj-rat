@@ -153,6 +153,20 @@ async function currentUser(req, env) {
   return user;
 }
 
+async function listComments(env, edition, user) {
+  const { results } = await env.DB.prepare(
+    `SELECT c.id, c.station, c.body, c.created_at, c.user_id, u.name FROM comments c JOIN users u ON u.id = c.user_id
+     WHERE c.edition = ? AND c.hidden = 0 ORDER BY c.created_at ASC LIMIT 2000`
+  ).bind(edition).all();
+  return results.map((c) => ({ id: c.id, station: c.station, body: c.body, createdAt: c.created_at, name: c.name, mine: !!user && c.user_id === user.id }));
+}
+
+async function listFavorites(env, user) {
+  if (!user) return [];
+  const { results } = await env.DB.prepare('SELECT edition, station, created_at FROM favorites WHERE user_id = ? ORDER BY created_at DESC').bind(user.id).all();
+  return results.map((f) => ({ edition: f.edition, station: f.station, createdAt: f.created_at }));
+}
+
 async function deleteUser(env, userId) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM reports WHERE user_id = ? OR comment_id IN (SELECT id FROM comments WHERE user_id = ?)').bind(userId, userId),
@@ -434,13 +448,7 @@ async function api(req, env, url) {
   if (path === '/api/comments' && method === 'GET') {
     const edition = url.searchParams.get('edition');
     if (!validKey(edition)) return err(400, 'Hiányzó kiadás.');
-    const { results } = await env.DB.prepare(
-      `SELECT c.id, c.station, c.body, c.created_at, c.user_id, u.name FROM comments c JOIN users u ON u.id = c.user_id
-       WHERE c.edition = ? AND c.hidden = 0 ORDER BY c.created_at ASC LIMIT 2000`
-    ).bind(edition).all();
-    return json({
-      comments: results.map((c) => ({ id: c.id, station: c.station, body: c.body, createdAt: c.created_at, name: c.name, mine: !!user && c.user_id === user.id })),
-    });
+    return json({ comments: await listComments(env, edition, user) });
   }
 
   if (path === '/api/comments' && method === 'POST') {
@@ -484,9 +492,7 @@ async function api(req, env, url) {
 
   // --- mentett megállók ---
   if (path === '/api/favorites' && method === 'GET') {
-    if (!user) return json({ favorites: [] });
-    const { results } = await env.DB.prepare('SELECT edition, station, created_at FROM favorites WHERE user_id = ? ORDER BY created_at DESC').bind(user.id).all();
-    return json({ favorites: results.map((f) => ({ edition: f.edition, station: f.station, createdAt: f.created_at })) });
+    return json({ favorites: await listFavorites(env, user) });
   }
 
   if (path === '/api/favorites' && (method === 'POST' || method === 'DELETE')) {
@@ -852,12 +858,30 @@ async function homePage(req, env, url) {
   for (const [k, v] of Object.entries(PAGE_HEADERS)) headers.set(k, v);
   headers.delete('content-length');
   headers.delete('etag');
-  const { editions } = await loadMaps(env, false);
+  const maps = await loadMaps(env, false);
+  const { editions } = maps;
   const visible = (e) => (e.stations || []).filter((s) => !s.draft && String(s.name || '').trim());
   const ids = Object.keys(editions).filter((id) => visible(editions[id]).length).sort();
   const want = url.searchParams.get('ho');
   const id = ids.includes(want) ? want : ids[ids.length - 1];
-  if (!id) return new Response(res.body, { status: res.status, headers });
+  // A térkép, a belépett felhasználó, a hónap hozzászólásai és a mentései is az oldallal együtt mennek,
+  // így a főoldal egyetlen szerverhívásból kirajzolódik. Ami itt nem sikerül, azt a böngésző külön kéri le.
+  const boot = { maps };
+  if (env.DB) {
+    try {
+      const user = await currentUser(req, env);
+      const pub = publicUser(env, user);
+      if (pub) delete pub.email;
+      const [comments, favorites] = await Promise.all([id ? listComments(env, id, user) : [], listFavorites(env, user)]);
+      Object.assign(boot, { user: pub, edition: id || null, comments, favorites });
+    } catch (e) { console.error('home boot failed', e && e.message); }
+  }
+  // Személyes adat is lehet benne, ezért közös gyorsítótár nem tárolhatja.
+  headers.set('cache-control', 'private, no-cache');
+  const bootHtml = `<script type="application/json" id="kezdoAdat">${JSON.stringify(boot).replace(/</g, '\\u003c')}</script>\n`;
+  const rw = new HTMLRewriter()
+    .on('script[src="/fiok.js"]', { element(el) { el.before(bootHtml, { html: true }); } });
+  if (!id) return rw.transform(new Response(res.body, { status: res.status, headers }));
   const ed = editions[id];
   const real = (t) => { t = String(t || '').trim(); return t && !t.includes('[') ? t : ''; };
   const title = `${real(ed.title) || `${ed.month} vonalai`} · Hírjárat`;
@@ -866,7 +890,7 @@ async function homePage(req, env, url) {
   const desc = `${ed.year}. ${String(ed.month || '').toLowerCase()} hírei metrótérképen: ${names.join(', ')}${visible(ed).length > 3 ? ' és a többi megálló' : ''}.`;
   const pageUrl = `${env.SITE_URL || url.origin}/${id === want ? `?ho=${id}` : ''}`;
   const set = (v) => ({ element(el) { el.setAttribute('content', v); } });
-  return new HTMLRewriter()
+  return rw
     .on('title', { element(el) { el.setInnerContent(title); } })
     .on('meta[name="description"]', set(desc))
     .on('meta[property="og:title"]', set(title))

@@ -12,7 +12,10 @@ function api(path,opts){
     });
   });
 }
-var meP=null;
+// A főoldalba a szerver beleteszi a kezdő adatokat (térkép, belépett felhasználó stb.), így ezeket nem kell külön lekérni.
+var boot=null;
+try{var el=document.getElementById('kezdoAdat');if(el)boot=JSON.parse(el.textContent)}catch(e){}
+var meP=boot&&'user' in boot?Promise.resolve(boot.user):null;
 function me(refresh){
   if(!meP||refresh)meP=api('/api/me').then(function(d){return d.user},function(){return null});
   return meP;
@@ -24,7 +27,7 @@ function loginUrl(hash){
 function fmtDate(ms){
   try{return new Date(ms).toLocaleString('hu-HU',{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}
 }
-window.HJ={api:api,me:me,loginUrl:loginUrl,fmtDate:fmtDate};
+window.HJ={boot:boot,api:api,me:me,loginUrl:loginUrl,fmtDate:fmtDate};
 
 document.addEventListener('DOMContentLoaded',function(){
   var a=document.getElementById('navAccount');if(!a)return;

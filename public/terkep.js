@@ -63,8 +63,11 @@ var social={edition:null,user:null};
 function loadSocial(id,list){
   social.edition=id;
   if(!window.HJ)return;
-  var comP=HJ.api('/api/comments?edition='+encodeURIComponent(id)).catch(function(){return null});
-  var favP=HJ.me().then(function(u){social.user=u;return u?HJ.api('/api/favorites'):{favorites:[]}}).catch(function(){return {favorites:[]}});
+  // Az elsőként mutatott hónap hozzászólásai és a mentések már az oldallal megjöttek; csak egyszer használjuk őket.
+  var b=HJ.boot;
+  if(b&&b.edition===id&&b.comments&&b.favorites){HJ.boot=null}else b=null;
+  var comP=b?Promise.resolve({comments:b.comments}):HJ.api('/api/comments?edition='+encodeURIComponent(id)).catch(function(){return null});
+  var favP=HJ.me().then(function(u){social.user=u;return u?(b?{favorites:b.favorites}:HJ.api('/api/favorites')):{favorites:[]}}).catch(function(){return {favorites:[]}});
   Promise.all([comP,favP]).then(function(r){
     if(social.edition!==id||!r[0])return;
     var favs={};(r[1].favorites||[]).forEach(function(f){if(f.edition===id)favs[f.station]=true});
@@ -140,9 +143,10 @@ function showEmpty(){
   $('mapHint').hidden=true;$('legend').innerHTML='';$('megallok').hidden=true;
 }
 
-// Előbb a szerkesztőben közzétett hónapok; ha a szerver nem érhető el, a tárolóban lévő fájl.
+// Előbb az oldallal érkezett adat, aztán a szerkesztőben közzétett hónapok; ha a szerver nem érhető el, a tárolóban lévő fájl.
 var load=function(u){return fetch(u,{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.json()})};
-load('/api/terkep').catch(function(){return load('/adatok/terkep.json')}).then(function(data){
+var boot=window.HJ&&HJ.boot;
+(boot&&boot.maps?Promise.resolve(boot.maps):load('/api/terkep').catch(function(){return load('/adatok/terkep.json')})).then(function(data){
   // Csak az a hónap számít, amelyiken van legalább egy látható (nem piszkozat) megálló.
   var ids=Object.keys(data.editions||{}).filter(function(id){
     var e=data.editions[id];return e&&(e.stations||[]).some(function(st){return !st.draft&&String(st.name||'').trim()});
