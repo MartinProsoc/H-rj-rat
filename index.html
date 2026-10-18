@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hírjárat · a hónap hírei metrótérképen</title>
+<meta name="description" content="A hónap legfontosabb hírei egy metrótérképen: a témák a vonalak, a hírek a megállók. Forrással, röviden.">
+<meta property="og:title" content="Hírjárat · a hónap hírei metrótérképen">
+<meta property="og:description" content="A témák a vonalak, a hírek a megállók. Forrással, röviden.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hirjarat.hu/">
+<meta property="og:locale" content="hu_HU">
+<meta name="theme-color" content="#16181D">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="roundel" aria-hidden="true">H</span><b>Hírjárat</b></a>
+  <nav class="nav"><a href="#megallok">Megállók</a><a href="rolunk.html">Rólunk</a></nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <p class="eyebrow" id="eyebrow">Hírjárat</p>
+    <h1 id="title">A hónap vonalai</h1>
+    <p id="subtitle">A témák a vonalak, a hírek a megállók.</p>
+    <span class="badge" id="badge" hidden></span>
+    <div class="months" id="monthsBox" hidden>
+      <label for="months">Korábbi térképek</label>
+      <select id="months"></select>
+    </div>
+  </section>
+
+  <div class="map" id="map"><p class="empty wrap">Térkép betöltése…</p></div>
+  <p class="hint">Koppints egy megállóra, és odaugrasz a hírhez. Telefonon oldalra is húzhatod a térképet.</p>
+  <ul class="legend" id="legend"></ul>
+
+  <section class="stops" id="megallok">
+    <h2>Megállók</h2>
+    <p class="hint">Időrendben, minden hírnél a forrással.</p>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="follow" id="follow" hidden>
+    <p>A következő járat az Instagramon indul.</p>
+    <a id="followLink" href="#" rel="noopener">Kövess Instagramon</a>
+  </section>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <span>© <span id="year">2026</span> Hírjárat</span>
+  <a href="rolunk.html#impresszum">Kapcsolat</a>
+</div></footer>
+
+<noscript><p class="wrap">A térkép megjelenítéséhez JavaScript kell.</p></noscript>
+<script src="terkep.js"></script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+{
+ "app": "hirjarat",
+ "v": 1,
+ "exportedAt": "2026-10-18T00:00:00.000Z",
+ "editions": {
+  "2026-10": {
+   "id": "2026-10",
+   "year": "2026",
+   "month": "Október",
+   "theme": "day",
+   "eyebrow": "Hírjárat · 2026",
+   "title": "Október vonalai",
+   "badge": "Minta · kitalált megállók",
+   "subtitle": "",
+   "handle": "@[FIÓKNÉV]",
+   "footLeft": "Forrás minden megállónál",
+   "footRight": "Lapozz a megállókért →",
+   "caption": "",
+   "lines": [
+    {
+     "id": "l1",
+     "code": "H1",
+     "name": "Politika",
+     "color": "#E41F18",
+     "dashed": false,
+     "stops": [
+      "s1",
+      "s2",
+      "s3",
+      "s4",
+      "s5"
+     ]
+    },
+    {
+     "id": "l2",
+     "code": "H2",
+     "name": "Gazdaság",
+     "color": "#005CA5",
+     "dashed": false,
+     "stops": [
+      "s6",
+      "s2",
+      "s7",
+      "s8"
+     ]
+    },
+    {
+     "id": "l3",
+     "code": "H3",
+     "name": "Tudomány",
+     "color": "#3F9C2C",
+     "dashed": false,
+     "stops": [
+      "s9",
+      "s4",
+      "s10"
+     ]
+    },
+    {
+     "id": "l4",
+     "code": "H4",
+     "name": "Kultúra",
+     "color": "#EDB800",
+     "dashed": false,
+     "stops": [
+      "s9",
+      "s11",
+      "s5",
+      "s12"
+     ]
+    }
+   ],
+   "stations": [
+    {
+     "id": "s1",
+     "date": "Okt. 2.",
+     "name": "Költségvetési\nvita",
+     "x": 110,
+     "y": 820,
+     "side": "se",
+     "bend": "auto",
+     "summary": "[1–2 mondat: mi történt, és miért számít]",
+     "source": "[MÉDIUM]"
+    },
+    {
+     "id": "s2",
+     "date": "Okt. 9.",
+     "name": "Uniós csúcs",
+     "x": 330,
+     "y": 700,
+     "side": "nw",
+     "bend": "diag",
+     "summary": "[1–2 mondat: mit döntöttek, és miért gazdasági hír is egyben]",
+     "source": "[MÉDIUM]"
+    },
+    {
+     "id": "s3",
+     "date": "Okt. 17.",
+     "name": "Oktatási törvény",
+     "x": 480,
+     "y": 700,
+     "side": "n",
+     "bend": "auto",
+     "summary": "[1–2 mondat: mi változik, és kit érint]",
+     "source": "[MÉDIUM]"
+    },
+    {
+     "id": "s4",
+     "date": "Okt. 21.",
+     "name": "Klímacsúcs",
+     "x": 640,
+     "y": 700,
+     "side": "se",
+     "bend": "auto",
+     "star": true,
+     "summary": "[1–2 mondat: mi született a csúcson]",
+     "source": "[MÉDIUM]"
+    },
+    {
+     "id": "s5",
+     "date": "Okt. 23.",
+     "name": "Nemzeti ünnep",
+     "x": 900,
+     "y": 700,
+     "side": "nw",
+     "bend": "diag",
+     "summary": "",
+     "source": ""
+    },
+    {
+     "id": "s6",
+     "date": "Okt. 1.",
+     "name": "Inflációs adat",
+     "x": 330,
+     "y": 360,
+     "side": "e",
+     "bend": "auto",
+     "summary": "[1–2 mondat: mi történt, és mit jelent ez a hétköznapokban]",
+     "source": "[MÉDIUM]"
+    },
+    {
+     "id": "s7",
+     "date": "Okt. 20.",
+     "name": "Kamatdöntés",
+     "x": 330,
+     "y": 860,
+     "side": "e",
+     "bend": "auto",
+     "summary": "[1–2 mondat: mi változott, és kit érint: hitelesek, megtakarítók]",
+     "source": "[MÉDIUM]"
+    },
+    {
+     "id": "s8",
+     "date": "Okt. 30.",
+     "name": "GDP-gyorsbecslés",
+     "x": 600,
+     "y": 1060,
+     "side": "s",
+     "bend": "diag",
+     "summary": "[1–2 mondat: hogyan zárult a negyedév]",
+     "source": "[MÉDIUM]"
+    },
+    {
+     "id": "s9",
+     "date": "Okt. 6.",
+     "name": "Nobel-díjak",
+     "x": 640,
+     "y": 430,
+     "side": "sw",
+     "bend": "auto",
+     "summary": "",
+     "source": ""
+    },
+    {
+     "id": "s10",
+     "date": "Okt. 27.",
+     "name": "Űrmisszió",
+     "x": 740,
+     "y": 980,
+     "side": "s",
+     "bend": "auto",
+     "summary": "",
+     "source": ""
+    },
+    {
+     "id": "s11",
+     "date": "Okt. 12.",
+     "name": "Filmfesztivál",
+     "x": 780,
+     "y": 430,
+     "side": "n",
+     "bend": "auto",
+     "summary": "",
+     "source": ""
+    },
+    {
+     "id": "s12",
+     "date": "Okt. 31.",
+     "name": "Lemezpremier",
+     "x": 900,
+     "y": 900,
+     "side": "s",
+     "bend": "auto",
+     "summary": "",
+     "source": ""
+    }
+   ],
+   "slides": [
+    {
+     "id": "sl1",
+     "type": "cover"
+    },
+    {
+     "id": "sl2",
+     "type": "line",
+     "lineId": "l2"
+    },
+    {
+     "id": "sl3",
+     "type": "transfer",
+     "stationId": "s4",
+     "swap": false,
+     "textA": "[2 mondat: ki mit vállalt, és miről szólt a vita]",
+     "textB": "[2 mondat: mit mondanak a kutatók, mi az új adat]",
+     "sources": "[MÉDIUM], [MÉDIUM]"
+    },
+    {
+     "id": "sl4",
+     "type": "next",
+     "title": "November",
+     "subtitle": "A novemberi térkép a hónap végén indul.",
+     "terminus": "Nov. 30.",
+     "footRight": "Kövess a következő járatért",
+     "items": [
+      {
+       "title": "Folytatódó vonal",
+       "text": "A kamatdöntés történetét novemberben új megállóval visszük tovább."
+      },
+      {
+       "title": "Te rajzolod a vonalat",
+       "text": "Melyik megálló hiányzott októberből? Írd meg kommentben, és felkerülhet a következő térképre."
+      },
+      {
+       "title": "Mentsd el a térképet",
+       "text": "Év végére egymás mellé teheted mind a tizenkettőt."
+      }
+     ]
+    }
+   ],
+   "breaking": [
+    {
+     "id": "b1",
+     "lineId": "l1",
+     "date": "Okt. 13.",
+     "time": "14:32",
+     "headline": "[Címsor: mi történt, egy mondatban]",
+     "what": "[2–3 mondat a biztos tényekről]",
+     "unknown": "[Ami még nyitott kérdés]",
+     "updated": "15:10",
+     "source": "[MÉDIUM]",
+     "mapName": "",
+     "stationId": ""
+    }
+   ]
+  }
+ },
+ "images": {}
+}
