@@ -23,7 +23,7 @@ $('deleteAcc').addEventListener('click',function(){
   HJ.api('/api/me',{method:'DELETE'}).then(function(){alert('A fiókodat töröltük.');location.href='/'},function(e){alert(e.message)});
 });
 function loadFavs(){
-  Promise.all([HJ.api('/api/favorites'),fetch('/adatok/terkep.json').then(function(r){return r.json()})]).then(function(r){
+  Promise.all([HJ.api('/api/favorites'),HJ.api('/api/terkep')]).then(function(r){
     var favs=r[0].favorites,eds=r[1].editions||{},ul=$('favs');
     ul.innerHTML='';
     favs.forEach(function(f){

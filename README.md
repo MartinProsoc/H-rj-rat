@@ -12,7 +12,7 @@ Oldal a hirjarat.hu-ra. A nyitóoldal a hónap metrótérképe, alatta a megáll
 | `public/belepes.html`, `fiok.html`, `moderacio.html` (+ `*-oldal.js`, `fiok.js`) | Belépés, Fiókom, hozzászólások moderálása |
 | `src/index.js` | A szerver (Cloudflare Worker): belépés, hozzászólások, mentések, értesítő. Az adatbázis (D1) tábláit magától létrehozza. |
 | `public/adatvedelem.html` | Adatkezelési tájékoztató |
-| `public/adatok/terkep.json` | A tartalom: a Hírjárat-szerkesztő biztonsági mentése. Most a kitalált októberi minta van benne. |
+| `public/adatok/terkep.json` | Tartalék tartalom, ha a szerver nem válaszol. Most üres, a hónapok a szerkesztőből jönnek. |
 | `public/rolunk.html` | Rólunk, hozzászólási szabályok, kapcsolat |
 | `public/style.css`, `favicon.svg`, `404.html`, `_headers` | Megjelenés, ikon, hibaoldal, Cloudflare-beállítás |
 
@@ -34,7 +34,7 @@ A legegyszerűbb a **Térképszerkesztő** a weboldalon (`/szerkeszto.html`, a F
 
 A Hírjárat-szerkesztő „Biztonsági mentés” fájlja is betölthető ugyanott (a „Mentés betöltése” résznél); ilyenkor a saját elrendezése megmarad, amíg nem módosítasz rajta megállót.
 
-A szerkesztő a hónapokat az adatbázisban tárolja. A `public/adatok/terkep.json` (most a kitalált októberi minta) csak tartalék: ami a szerkesztőben is megvan ugyanarra a hónapra, az nyer, és a szerkesztőben a tárolóból jött hónap el is rejthető.
+A szerkesztő a hónapokat az adatbázisban tárolja. A `public/adatok/terkep.json` (most üres) csak tartalék: ami a szerkesztőben is megvan ugyanarra a hónapra, az nyer, és a szerkesztőben a tárolóból jött hónap el is rejthető.
 
 ## Fiókok beállítása
 
@@ -68,7 +68,7 @@ A jóváhagyás utáni reggel 8-kor (UTC) az oldal minden fióknak levelet küld
 ## Teendők
 
 - [x] Kapcsolat rész kitöltése a `public/rolunk.html`-ben (support@hirjarat.hu).
-- [ ] A minta lecserélése az első valódi havi mentésre.
+- [x] A kitalált minta kivéve a tartalék fájlból.
 - [x] A hirjarat.hu a Cloudflare-en van (névszerverek átírva).
 - [x] A `hirjarat` Worker-hez saját domainként: `hirjarat.hu` és `www.hirjarat.hu`.
 - [x] Cloudflare Email Routing: `support@` és `info@hirjarat.hu` → Gmail.
