@@ -80,12 +80,22 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(
 .foot a{color:var(--muted)}
 .empty{padding:40px 0;color:var(--muted)}
 .map .empty{padding:48px 20px;text-align:center}
+.map-wait{position:relative;aspect-ratio:1080/1000}
+.map-wait svg{position:absolute;inset:0;width:100%;height:100%}
+.map-wait path{fill:none;stroke:var(--rule);stroke-width:16;stroke-linecap:round;stroke-linejoin:round}
+.map-wait circle{fill:var(--panel);stroke:var(--rule);stroke-width:7}
+.map-wait svg{animation:hj-wait 1.4s ease-in-out infinite alternate}
+.map-wait p{position:absolute;left:0;right:0;top:20px;margin:0;text-align:center;color:var(--muted);font-weight:600}
+@keyframes hj-wait{from{opacity:1}to{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.map-wait svg{animation:none}}
 .map .empty p{margin:0}
 
 /* Telefonon a térkép oldalra görgethető, hogy a feliratok olvashatók maradjanak */
 @media (max-width:700px){
   .map{overflow-x:auto;-webkit-overflow-scrolling:touch}
   .map svg{width:760px;max-width:none}
+  .map .map-wait{aspect-ratio:auto;height:704px}
+  .map .map-wait svg{width:100%}
 }
 
 /* Fiókok, kommentek, mentés */
