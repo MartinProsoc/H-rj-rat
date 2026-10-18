@@ -534,15 +534,27 @@ async function api(req, env, url) {
     if (method === 'POST') {
       const body = await readJson(req) || {};
       if (body.version !== p.version) return err(409, 'Közben változott a leírás. Töltsd újra az oldalt.');
-      await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('policy_approved', ?)").bind(p.version).run();
-      p.approved = true;
+      if (body.mail) {
+        // Jóváhagyás után már nem írjuk át: lehet, hogy néhányan megkapták.
+        if (p.approved) return err(409, 'A levelet már jóváhagytad, a szövege nem módosítható.');
+        if (body.mail === 'alap') await env.DB.prepare("DELETE FROM settings WHERE key = 'policy_mail'").run();
+        else await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('policy_mail', ?)")
+          .bind(JSON.stringify({ version: p.version, ...cleanPolicyMail(body.mail) })).run();
+      } else {
+        await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('policy_approved', ?)").bind(p.version).run();
+        p.approved = true;
+      }
     }
+    const mail = await policyMail(env, p);
+    const preview = policyMailBody(env, mail);
     const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE email IS NOT NULL AND created_at < ?').bind(p.since).first();
     const sent = await env.DB.prepare('SELECT COUNT(*) AS n FROM policy_notified WHERE version = ?').bind(p.version).first();
     return json({ pending: {
       version: p.version, effective: String(p.change.hatalyos || ''),
       items: (Array.isArray(p.change.valtozasok) ? p.change.valtozasok : []).map(String),
       approved: p.approved, recipients: total.n, sent: sent.n,
+      mail: { subject: mail.subject, title: mail.title, intro: mail.intro, items: mail.items, outro: mail.outro, edited: mail.edited },
+      preview: preview.html,
     } });
   }
 
@@ -613,6 +625,54 @@ async function syncPolicy(env) {
   return { change, version, since: since ? Number(since.value) : null, approved: !!approved && approved.value === version };
 }
 
+// A levél szövege: amit a szerkesztő a Moderálás oldalon átírt, különben az alapszöveg.
+// A mentett szöveg csak ahhoz a tájékoztató-változathoz tartozik, amelyikhez írták.
+const POLICY_MAIL_LIMITS = { subject: 150, title: 150, intro: 1000, outro: 1000, item: 1000, items: 10 };
+function defaultPolicyMail(change) {
+  const effective = String(change.hatalyos || '');
+  return {
+    subject: 'Változik a Hírjárat adatkezelési tájékoztatója',
+    title: 'Változik az adatkezelési tájékoztató',
+    intro: 'Módosítottuk az adatkezelési tájékoztatónkat.' + (effective ? ` Az új szöveg hatályos: ${effective}` : ''),
+    items: (Array.isArray(change.valtozasok) ? change.valtozasok : []).map(String),
+    outro: 'Ha nem értesz egyet a változással, a fiókodat a Fiókom oldalon bármikor törölheted. Kérdés esetén írj a support@hirjarat.hu címre.',
+  };
+}
+async function policyMail(env, p) {
+  const base = { ...defaultPolicyMail(p.change), effective: String(p.change.hatalyos || '') };
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'policy_mail'").first();
+  let saved = null;
+  try { saved = row && JSON.parse(row.value); } catch { saved = null; }
+  if (!saved || saved.version !== p.version) return { ...base, edited: false };
+  return { ...base, ...cleanPolicyMail(saved), edited: true };
+}
+// Csak ismert mezők, levágva és hosszkorláttal; üres mezőnél az alapszöveg marad.
+function cleanPolicyMail(m) {
+  const out = {};
+  for (const k of ['subject', 'title', 'intro', 'outro']) {
+    const v = typeof m[k] === 'string' ? m[k].trim().slice(0, POLICY_MAIL_LIMITS[k]) : '';
+    if (v) out[k] = v;
+  }
+  if (Array.isArray(m.items)) {
+    const items = m.items.map((i) => String(i).trim().slice(0, POLICY_MAIL_LIMITS.item)).filter(Boolean).slice(0, POLICY_MAIL_LIMITS.items);
+    if (items.length) out.items = items;
+  }
+  return out;
+}
+function policyMailBody(env, m) {
+  const site = env.SITE_URL || 'https://hirjarat.hu';
+  const effective = String(m.effective || '');
+  return {
+    subject: m.subject,
+    text: `${m.intro}\n\nMi változik:\n${m.items.map((i) => '- ' + i).join('\n')}\n\nA teljes szöveg: ${site}/adatvedelem.html\n\n${m.outro}`,
+    html: mailRoute({
+      code: 'H3', color: '#3F9C2C', title: m.title, chip: effective ? `Hatályos: ${effective}` : '',
+      paragraphs: [m.intro], heading: 'Mi változik', items: m.items, after: [m.outro],
+      button: { url: `${site}/adatvedelem.html`, label: 'A tájékoztató elolvasása' },
+    }),
+  };
+}
+
 // A levél csak akkor megy ki, ha a szerkesztő a Moderálás oldalon jóváhagyta.
 async function notifyPolicyChange(env, budget) {
   const p = await syncPolicy(env);
@@ -622,21 +682,11 @@ async function notifyPolicyChange(env, budget) {
     `SELECT id, email FROM users WHERE email IS NOT NULL AND created_at < ?
      AND id NOT IN (SELECT user_id FROM policy_notified WHERE version = ?) ORDER BY created_at LIMIT ?`
   ).bind(p.since, version, budget).all();
-  const site = env.SITE_URL || 'https://hirjarat.hu';
-  const items = (Array.isArray(change.valtozasok) ? change.valtozasok : []).map(String);
-  const effective = String(change.hatalyos || '');
-  const intro = 'Módosítottuk az adatkezelési tájékoztatónkat.' + (effective ? ` Az új szöveg hatályos: ${effective}` : '');
-  const outro = 'Ha nem értesz egyet a változással, a fiókodat a Fiókom oldalon bármikor törölheted. Kérdés esetén írj a support@hirjarat.hu címre.';
+  const mail = policyMailBody(env, await policyMail(env, p));
   let sent = 0;
   for (const u of results) {
     try {
-      await sendEmail(env, u.email, 'Változik a Hírjárat adatkezelési tájékoztatója',
-        `${intro}\n\nMi változik:\n${items.map((i) => '- ' + i).join('\n')}\n\nA teljes szöveg: ${site}/adatvedelem.html\n\n${outro}`,
-        mailRoute({
-          code: 'H3', color: '#3F9C2C', title: 'Változik az adatkezelési tájékoztató', chip: effective ? `Hatályos: ${effective}` : '',
-          paragraphs: [intro], heading: 'Mi változik', items, after: [outro],
-          button: { url: `${site}/adatvedelem.html`, label: 'A tájékoztató elolvasása' },
-        }));
+      await sendEmail(env, u.email, mail.subject, mail.text, mail.html);
       await env.DB.prepare('INSERT OR IGNORE INTO policy_notified (user_id, version) VALUES (?, ?)').bind(u.id, version).run();
       sent++;
     } catch (e) { console.error('policy notify failed', e && e.message); break; }

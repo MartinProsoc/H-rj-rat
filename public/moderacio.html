@@ -21,7 +21,24 @@
       <p id="policyHead"></p>
       <ul id="policyItems"></ul>
       <p class="hint" id="policyState"></p>
-      <button class="btn" type="button" id="policyGo" hidden>Jóváhagyom, mehet a levél</button>
+      <div class="row">
+        <button class="btn" type="button" id="policyGo" hidden>Jóváhagyom, mehet a levél</button>
+        <button class="btn ghost iconbtn" type="button" id="policyEdit" hidden aria-label="A levél szövegének szerkesztése" title="A levél szövegének szerkesztése"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/><path d="m14.5 5.5 3 3"/></svg></button>
+      </div>
+      <form class="stack mailedit" id="policyForm" hidden>
+        <label>Tárgy<input id="pmSubject" maxlength="150" required></label>
+        <label>Cím a levélben<input id="pmTitle" maxlength="150" required></label>
+        <label>Bevezető<textarea id="pmIntro" rows="3" maxlength="1000" required></textarea></label>
+        <label>Mi változik (soronként egy pont)<textarea id="pmItems" rows="5" required></textarea></label>
+        <label>Záró szöveg<textarea id="pmOutro" rows="3" maxlength="1000" required></textarea></label>
+        <div class="row">
+          <button class="btn" type="submit">Mentés</button>
+          <button class="btn ghost" type="button" id="pmCancel">Mégse</button>
+          <button class="btn ghost" type="button" id="pmReset" hidden>Vissza az alapszövegre</button>
+        </div>
+      </form>
+      <p class="hint" id="policyPreviewHead">Így néz ki a levél:</p>
+      <iframe class="mailpreview" id="policyPreview" title="A levél előnézete" sandbox="allow-same-origin"></iframe>
     </div>
   </section>
   <h2>Hozzászólások moderálása</h2>
