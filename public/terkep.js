@@ -113,7 +113,8 @@ function buildSocial(edition,s,saved,comments){
     var lab=h('label','sr','Hozzászólás');var ta=h('textarea');ta.id='c-'+s.id;lab.htmlFor=ta.id;ta.maxLength=1000;ta.rows=3;ta.required=true;ta.placeholder='Mit gondolsz erről a megállóról?';
     var btn=h('button',null,'Elküldöm');btn.type='submit';
     var msg=h('p','cmsg');
-    form.appendChild(lab);form.appendChild(ta);form.appendChild(btn);form.appendChild(msg);
+    var rules=h('p','cmeta');var ra=h('a',null,'hozzászólási szabályok');ra.href='/feltetelek.html#hozzaszolasok';rules.appendChild(document.createTextNode('Kérjük, tartsd be a '));rules.appendChild(ra);rules.appendChild(document.createTextNode('at.'));
+    form.appendChild(lab);form.appendChild(ta);form.appendChild(btn);form.appendChild(msg);form.appendChild(rules);
     form.addEventListener('submit',function(ev){
       ev.preventDefault();var text=ta.value.trim();if(!text)return;btn.disabled=true;msg.textContent='';
       HJ.api('/api/comments',{method:'POST',body:{edition:edition,station:s.id,body:text}}).then(function(d){if(d.comment){addItem(d.comment);count()}else msg.textContent=d.message;ta.value=''},function(e){msg.textContent=e.message}).then(function(){btn.disabled=false});
