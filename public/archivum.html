@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archívum · Hírjárat</title>
+<meta name="description" content="A Hírjárat korábbi havi térképei és hírei, hónapról hónapra.">
+<meta property="og:site_name" content="Hírjárat">
+<meta property="og:title" content="Archívum · Hírjárat">
+<meta property="og:description" content="A Hírjárat korábbi havi térképei és hírei, kereséssel.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hirjarat.hu/archivum.html">
+<meta property="og:locale" content="hu_HU">
+<meta property="og:image" content="https://hirjarat.hu/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Hírjárat: a hónap hírei egy metrótérképen, színes vonalakkal és megállókkal">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://hirjarat.hu/archivum.html">
+<meta name="theme-color" content="#16181D">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="roundel" aria-hidden="true">H</span><b>Hírjárat</b></a>
+  <nav class="nav"><a href="/#megallok">Megállók</a><a href="/archivum.html" aria-current="page">Archívum</a><a href="/rolunk.html">Rólunk</a><a id="navAccount" href="/belepes.html">Belépés</a></nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Hírjárat</p>
+    <h1>Archívum</h1>
+    <p>Minden eddigi járat, hónapról hónapra. Kattints egy hónapra, és megnyílik a térképe a hírekkel.</p>
+  </section>
+
+  <div class="stack archsearch">
+    <label for="q">Keresés a hírek között</label>
+    <input id="q" type="search" placeholder="Például: kamatdöntés" autocomplete="off">
+  </div>
+  <p class="hint" id="qInfo" hidden></p>
+  <ul class="archive" id="archive"><li class="empty">Archívum betöltése…</li></ul>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <span>© <span id="year">2026</span> Hírjárat</span>
+  <span><a href="/rolunk.html#impresszum">Kapcsolat</a> · <a href="/adatvedelem.html">Adatvédelem</a></span>
+</div></footer>
+
+<noscript><p class="wrap">Az archívum megjelenítéséhez JavaScript kell.</p></noscript>
+<script src="/fiok.js"></script>
+<script src="/terkep-rajz.js"></script>
+<script src="/archivum.js"></script>
+</body>
+</html>

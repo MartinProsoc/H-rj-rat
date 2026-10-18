@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /api/
+Disallow: /fiok.html
+Disallow: /moderacio.html
+Disallow: /szerkeszto.html
+Sitemap: https://hirjarat.hu/sitemap.xml
