@@ -225,14 +225,20 @@ function mailRoute({ code, color, title, chip, paragraphs = [], heading, items =
   // a vonal két oldalán, a közepét maga a vonal adja; így semmi sem lóg egymásra (a Gmail a negatív margót eldobja).
   // Az utolsó megállónál a vonal a pötty közepén ér véget, ezért ott rögzített magasságú belső táblázat rajzolja.
   const cell = (w, extra = '') => `width:${w}px;padding:0;font-size:0;line-height:0;${extra}`;
+  // Karika: színes perem, fehér belső. A belső fél is két fél ellipszis, a vonal cellájában pedig egy fehér sáv.
+  const ring = (d) => (d >= 26 ? 5 : 4);
   const half = (side, d) => {
-    const w = (d - 6) / 2, r = d / 2;
+    const k = ring(d), w = (d - 6) / 2, r = d / 2, di = d - 2 * k, wi = (di - 6) / 2, ri = di / 2;
     // Fél ellipszis (vízszintesen w, függőlegesen r sugárral), a vonallal együtt kerek pöttyöt ad.
-    const radius = side === 'l' ? `${w}px 0 0 ${w}px / ${r}px 0 0 ${r}px` : `0 ${w}px ${w}px 0 / 0 ${r}px ${r}px 0`;
-    return `<span style="display:inline-block;width:${w}px;height:${d}px;background:${color};border-radius:${radius}"></span>`;
+    const radius = (a, b) => (side === 'l' ? `${a}px 0 0 ${a}px / ${b}px 0 0 ${b}px` : `0 ${a}px ${a}px 0 / 0 ${b}px ${b}px 0`);
+    const pad = side === 'l' ? `${k}px 0 ${k}px ${k}px` : `${k}px ${k}px ${k}px 0`;
+    return `<span style="display:inline-block;width:${wi}px;height:${di}px;padding:${pad};background:${color};border-radius:${radius(w, r)}">`
+      + `<span style="display:inline-block;width:${wi}px;height:${di}px;background:#FFFFFF;border-radius:${radius(wi, ri)}"></span></span>`;
   };
+  const gap = (d, top) => `<div style="height:${top + ring(d)}px;font-size:0;line-height:0"></div>`
+    + `<div style="height:${d - 2 * ring(d)}px;background:#FFFFFF;font-size:0;line-height:0"></div>`;
   const gutter = (d, top) => `<td width="12" align="right" style="${cell(12, `vertical-align:top;padding-top:${top}px`)}">${half('l', d)}</td>`
-    + `<td width="6" style="${cell(6, `background:${color}`)}" bgcolor="${color}"></td>`
+    + `<td width="6" style="${cell(6, `vertical-align:top;background:${color}`)}" bgcolor="${color}">${gap(d, top)}</td>`
     + `<td width="12" align="left" style="${cell(12, `vertical-align:top;padding-top:${top}px`)}">${half('r', d)}</td>`;
   const stop = (content, kind) => {
     if (kind === 'last') {
