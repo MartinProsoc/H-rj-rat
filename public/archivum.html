@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archívum · Hírjárat</title>
+<meta name="description" content="A Hírjárat korábbi havi térképei és hírei, hónapról hónapra.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="roundel" aria-hidden="true">H</span><b>Hírjárat</b></a>
+  <nav class="nav"><a href="/#megallok">Megállók</a><a href="/archivum.html" aria-current="page">Archívum</a><a href="/rolunk.html">Rólunk</a><a id="navAccount" href="/belepes.html">Belépés</a></nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Hírjárat</p>
+    <h1>Archívum</h1>
+    <p>Minden eddigi járat, hónapról hónapra. Kattints egy hónapra, és megnyílik a térképe a hírekkel.</p>
+  </section>
+
+  <div class="stack archsearch">
+    <label for="q">Keresés a hírek között</label>
+    <input id="q" type="search" placeholder="Például: kamatdöntés" autocomplete="off">
+  </div>
+  <p class="hint" id="qInfo" hidden></p>
+  <ul class="archive" id="archive"><li class="empty">Archívum betöltése…</li></ul>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <span>© <span id="year">2026</span> Hírjárat</span>
+  <span><a href="/rolunk.html#impresszum">Kapcsolat</a> · <a href="/adatvedelem.html">Adatvédelem</a></span>
+</div></footer>
+
+<noscript><p class="wrap">Az archívum megjelenítéséhez JavaScript kell.</p></noscript>
+<script src="/fiok.js"></script>
+<script src="/terkep-rajz.js"></script>
+<script src="/archivum.js"></script>
+</body>
+</html>

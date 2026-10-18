@@ -12,6 +12,7 @@ Oldal a hirjarat.hu-ra. A nyitóoldal a hónap metrótérképe, alatta a megáll
 | `public/belepes.html`, `fiok.html`, `moderacio.html` (+ `*-oldal.js`, `fiok.js`) | Belépés, Fiókom, hozzászólások moderálása |
 | `src/index.js` | A szerver (Cloudflare Worker): belépés, hozzászólások, mentések, értesítő. Az adatbázis (D1) tábláit magától létrehozza. |
 | `public/adatvedelem.html` | Adatkezelési tájékoztató |
+| `public/archivum.html` | Az összes közzétett hónap listája, kereséssel a hírek között (a törölt hónapok nem látszanak). |
 | `public/adatok/terkep.json` | Tartalék tartalom, ha a szerver nem válaszol. Most üres, a hónapok a szerkesztőből jönnek. |
 | `public/rolunk.html` | Rólunk, hozzászólási szabályok, kapcsolat |
 | `public/style.css`, `favicon.svg`, `404.html`, `_headers` | Megjelenés, ikon, hibaoldal, Cloudflare-beállítás |

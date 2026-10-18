@@ -4,8 +4,9 @@
 var $=function(id){return document.getElementById(id)};
 var M=window.HJMap,drawMap=M.drawMap,codeChip=M.codeChip,real=M.real,h=M.h;
 
-function render(data,id){
+function render(data,id,ids){
   var ed=data.editions[id];
+  $('older').hidden=id===ids[0];
   $('eyebrow').textContent=real(ed.eyebrow)||'Hírjárat · '+ed.year;
   $('title').textContent=real(ed.title)||(ed.month+' vonalai');
   document.title=$('title').textContent+' · Hírjárat';
@@ -37,7 +38,25 @@ function render(data,id){
   if(handle&&/^[A-Za-z0-9._]+$/.test(handle)){$('follow').hidden=false;$('followLink').href='https://www.instagram.com/'+handle+'/';$('followLink').textContent='Kövess: @'+handle}
   else $('follow').hidden=true;
   $('year').textContent=ed.year||new Date().getFullYear();
+  showOthers(data,id,ids);
 }
+
+// A térkép alatt a többi közzétett hónap (a legújabbak közül legfeljebb 3), a többi az Archívum oldalon.
+function showOthers(data,id,ids){
+  var ul=$('otherMonths');ul.innerHTML='';
+  ids.filter(function(x){return x!==id}).slice(0,3).forEach(function(x){
+    var e=data.editions[x];
+    var li=h('li','card arch');var a=h('a','archlink');a.href='/?ho='+encodeURIComponent(x);
+    a.appendChild(h('p','date',(e.year?e.year+'. ':'')+String(e.month||'').toLowerCase()));
+    a.appendChild(h('h3',null,real(e.title)||(e.month+' vonalai')));
+    var n=(e.stations||[]).filter(function(s){return !s.draft&&String(s.name||'').trim()}).length;
+    li.appendChild(a);li.appendChild(h('p','hint',n+' megálló'));ul.appendChild(li);
+  });
+  $('korabbiak').hidden=!ul.children.length;
+}
+
+// Ugrás a címben megadott megállóhoz; a hibás #... részt csendben kihagyjuk.
+function jump(){if(!location.hash)return;try{var t=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(t)t.scrollIntoView()}catch(e){}}
 
 // ---------- Mentés és hozzászólások a megállóknál (csak ha a fiókok be vannak kapcsolva) ----------
 var social={edition:null,user:null};
@@ -51,7 +70,7 @@ function loadSocial(id,list){
     var favs={};(r[1].favorites||[]).forEach(function(f){if(f.edition===id)favs[f.station]=true});
     var by={};r[0].comments.forEach(function(c){(by[c.station]=by[c.station]||[]).push(c)});
     list.forEach(function(s){buildSocial(id,s,!!favs[s.id],by[s.id]||[])});
-    if(location.hash){var t=document.querySelector(location.hash);if(t)t.scrollIntoView()}
+    jump();
   });
 }
 function buildSocial(edition,s,saved,comments){
@@ -134,9 +153,9 @@ load('/api/terkep').catch(function(){return load('/adatok/terkep.json')}).then(f
     var sel=$('months');
     ids.forEach(function(id){var e=data.editions[id];var o=h('option',null,e.year+'. '+String(e.month||'').toLowerCase());o.value=id;sel.appendChild(o)});
     sel.value=cur;$('monthsBox').hidden=false;
-    sel.addEventListener('change',function(){history.replaceState(null,'','?ho='+sel.value);render(data,sel.value);window.scrollTo(0,0)});
+    sel.addEventListener('change',function(){history.replaceState(null,'','?ho='+sel.value);render(data,sel.value,ids);window.scrollTo(0,0)});
   }
-  render(data,cur);
-  if(location.hash){var t=document.querySelector(location.hash);if(t)t.scrollIntoView()}
+  render(data,cur,ids);
+  jump();
 }).catch(function(){$('map').innerHTML='<p class="empty wrap">A térképet most nem sikerült betölteni. Próbáld újra később.</p>'});
 })();

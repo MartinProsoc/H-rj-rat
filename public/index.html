@@ -18,7 +18,7 @@
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="/"><span class="roundel" aria-hidden="true">H</span><b>Hírjárat</b></a>
-  <nav class="nav"><a href="#megallok">Megállók</a><a href="rolunk.html">Rólunk</a><a id="navAccount" href="/belepes.html">Belépés</a></nav>
+  <nav class="nav"><a href="#megallok">Megállók</a><a href="/archivum.html">Archívum</a><a href="rolunk.html">Rólunk</a><a id="navAccount" href="/belepes.html">Belépés</a></nav>
 </div></header>
 
 <main class="wrap">
@@ -27,6 +27,7 @@
     <h1 id="title">A hónap vonalai</h1>
     <p id="subtitle">A témák a vonalak, a hírek a megállók.</p>
     <span class="badge" id="badge" hidden></span>
+    <p class="notice older" id="older" hidden>Ez egy korábbi járat. <a id="olderLink" href="/">A legfrissebb térkép →</a></p>
     <div class="months" id="monthsBox" hidden>
       <label for="months">Korábbi térképek</label>
       <select id="months"></select>
@@ -41,6 +42,13 @@
     <h2>Megállók</h2>
     <p class="hint">Időrendben, minden hírnél a forrással.</p>
     <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="stops" id="korabbiak" hidden>
+    <h2>További járatok</h2>
+    <p class="hint">Más hónapok térképei és hírei.</p>
+    <ul class="archive" id="otherMonths"></ul>
+    <p><a class="btn ghost" href="/archivum.html">Az egész archívum és keresés</a></p>
   </section>
 
   <section class="follow" id="follow" hidden>
