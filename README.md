@@ -53,7 +53,9 @@ Helyi kipróbálás: `npx wrangler dev --var DEV_LOGIN_LINKS:1 --var ADMIN_EMAIL
 1. Írd át a `public/adatvedelem.html`-t, és benne a „Hatályos:” dátumot.
 2. A `public/adatok/adatvedelem-valtozas.json`-ban írd át a `verzio`-t (pl. a mai dátumra), a `hatalyos` dátumot, és a `valtozasok` listába írd be röviden, mi változik.
 
-A következő reggel 8-kor (UTC) az oldal minden fióknak levelet küld a változásról, a napi keretből (lásd fent), a tájékoztató linkjével. Akik a változás után regisztráltak, nem kapnak levelet. Ha a változás új adatkezelési célt vagy új adatfeldolgozót hoz, érdemes legalább pár nappal a hatálybalépés előtt kiküldeni.
+3. Élesítés után a Moderálás oldal tetején megjelenik a változás és a címzettek száma. A **Jóváhagyom, mehet a levél** gombbal indítod a kiküldést.
+
+A jóváhagyás utáni reggel 8-kor (UTC) az oldal minden fióknak levelet küld a változásról, a napi keretből (lásd fent), a tájékoztató linkjével. Akik a változás után regisztráltak, nem kapnak levelet. Ha a változás új adatkezelési célt vagy új adatfeldolgozót hoz, érdemes legalább pár nappal a hatálybalépés előtt kiküldeni.
 
 ## Teendők
 
