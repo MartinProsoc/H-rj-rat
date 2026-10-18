@@ -129,6 +129,9 @@ input,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px 
 .ed-pick select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;max-width:100%}
 .ed-status{margin:16px 0}
 .ed-status p{margin:0 0 10px}
+.ed-incoming{margin:16px 0;border-left:6px solid #005CA5}
+.ed-incoming h3{margin:0 0 8px}
+.ed-incoming p{margin:0 0 12px}
 .ed-head{justify-content:space-between;margin-top:24px}
 .ed-head h3{margin:0;font:800 28px/1 var(--display)}
 .ed-list{list-style:none;padding:0;margin:14px 0;display:flex;flex-direction:column;gap:10px}

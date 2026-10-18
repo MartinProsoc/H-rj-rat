@@ -18,6 +18,16 @@
   <h2>Térképszerkesztő</h2>
   <p class="notice" id="notice" hidden></p>
 
+  <div class="card ed-incoming" id="incoming" hidden>
+    <h3>Megérkezett a Hírjárat-szerkesztőből</h3>
+    <p id="inText"></p>
+    <div class="row">
+      <button class="btn" type="button" id="inPub">Közzététel</button>
+      <button class="btn ghost" type="button" id="inDraft">Mentés piszkozatként</button>
+      <button class="btn ghost" type="button" id="inCancel">Mégse</button>
+    </div>
+  </div>
+
   <div id="app" hidden>
     <div class="row ed-pick">
       <label for="edSel" class="sr">Hónap</label>
@@ -82,6 +92,8 @@
       <summary>Mentés betöltése a Hírjárat-szerkesztőből</summary>
       <p class="hint">A Hírjárat-szerkesztő „Biztonsági mentés” gombjával letöltött .json fájl hónapjai piszkozatként kerülnek ide, a saját elrendezésükkel. Ami itt már megvan ugyanarra a hónapra, azt felülírja.</p>
       <input type="file" id="importFile" accept=".json,application/json">
+      <p class="hint">Ha a Hírjárat-szerkesztő „Küldés a weboldalra” gombja nem tudott új lapot nyitni, a kimásolt linket itt is beillesztheted.</p>
+      <button class="btn ghost" type="button" id="pasteBtn">Link beillesztése</button>
     </details>
   </div>
 </main>

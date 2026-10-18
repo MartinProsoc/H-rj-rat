@@ -220,6 +220,61 @@ $('importFile').addEventListener('change',function(){
   this.value='';
 });
 
+// ---------- Átvétel a Hírjárat-szerkesztőből egy gombbal ----------
+// A claude.ai-os szerkesztő „Küldés a weboldalra” gombja ide nyit egy linket: #kuldes=1.<tömörített hónap>.
+// Belépés előtt is megjegyezzük (a belépés után visszajövünk ide), és csak a szerkesztő döntése után mentjük.
+var KEY='hj-kuldes',incoming=null;
+function grab(text){var m=String(text||'').match(/kuldes=([0-9]+\.[A-Za-z0-9_-]+)/);return m?m[1]:null}
+function unpack(code){
+  var i=code.indexOf('.');if(code.slice(0,i)!=='1')return Promise.reject(new Error('Ismeretlen formátum.'));
+  var b=atob(code.slice(i+1).replace(/-/g,'+').replace(/_/g,'/')),u=new Uint8Array(b.length);
+  for(var k=0;k<b.length;k++)u[k]=b.charCodeAt(k);
+  var st=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Response(st).text().then(function(t){
+    var d=JSON.parse(t),ids=Object.keys(d.editions||{}).filter(function(id){return /^\d{4}-\d{2}$/.test(id)});
+    if(d.app!=='hirjarat'||!ids.length)throw new Error('Ebben nincs térkép.');
+    return d;
+  });
+}
+function stash(code){try{localStorage.setItem(KEY,code)}catch(e){}}
+function unstash(){try{localStorage.removeItem(KEY)}catch(e){}}
+(function(){
+  var code=grab(location.hash);
+  if(code){stash(code);history.replaceState(null,'',location.pathname+location.search)}
+})();
+function showIncoming(){
+  var code=null;try{code=localStorage.getItem(KEY)}catch(e){}
+  if(!code)return;
+  unpack(code).then(function(d){
+    incoming=d;
+    var ids=Object.keys(d.editions).sort().reverse(),live=ids.filter(function(id){return (state[id]||{}).published});
+    var names=ids.map(function(id){var e=d.editions[id];return e.year+'. '+String(e.month||'').toLowerCase()+' ('+(e.stations||[]).length+' megálló)'});
+    $('inText').textContent=names.join(', ')+'. '+(live.length?'Ez a hónap már látszik az oldalon; a Közzététellel lecseréled a mostanira.':'Közzététel után rögtön látszik az oldalon.');
+    $('inPub').textContent=live.length?'Frissítés az oldalon':'Közzététel';
+    $('inDraft').hidden=!!live.length;
+    $('incoming').hidden=false;$('incoming').scrollIntoView();
+  },function(e){unstash();say('A Hírjárat-szerkesztőből küldött linket nem sikerült beolvasni: '+e.message)});
+}
+function takeIncoming(publish){
+  var d=incoming,ids=Object.keys(d.editions).filter(function(id){return /^\d{4}-\d{2}$/.test(id)});
+  $('inPub').disabled=$('inDraft').disabled=true;
+  ids.reduce(function(p,id){return p.then(function(){
+    var ed=d.editions[id];ed.autoLayout=false;
+    return HJ.api('/api/admin/editions/'+id,{method:'PUT',body:{data:ed,published:publish}});
+  })},Promise.resolve()).then(function(){
+    unstash();incoming=null;$('incoming').hidden=true;cur=ids.sort().reverse()[0];
+    return load().then(function(){$('saveState').textContent=publish?'Közzétéve: már látszik az oldalon.':'Elmentve piszkozatként.'});
+  },function(e){alert('Nem sikerült menteni: '+e.message)}).then(function(){$('inPub').disabled=$('inDraft').disabled=false});
+}
+$('inPub').addEventListener('click',function(){takeIncoming(true)});
+$('inDraft').addEventListener('click',function(){takeIncoming(false)});
+$('inCancel').addEventListener('click',function(){unstash();incoming=null;$('incoming').hidden=true});
+$('pasteBtn').addEventListener('click',function(){
+  var code=grab(prompt('Illeszd be a Hírjárat-szerkesztőből kimásolt linket:')||'');
+  if(!code){alert('Ebben nincs Hírjárat-link.');return}
+  stash(code);showIncoming();
+});
+
 function load(){
   return HJ.api('/api/admin/editions').then(function(d){
     maps=d.editions;state={};
@@ -228,7 +283,15 @@ function load(){
     if(!cur||!maps[cur])cur=ids[0]||null;
     $('app').hidden=false;fillSelect();
     if(cur)render();else{$('edit').hidden=true;say('Még nincs térkép. Kezdd az „Új hónap” gombbal.')}
-  },function(e){say(e.status===403?'Ehhez szerkesztői jogosultság kell.':e.status===401?'Ehhez be kell lépned.':e.message)});
+    showIncoming();
+  },function(e){
+    if(e.status!==401&&e.status!==403){say(e.message);return}
+    HJ.me().then(function(u){
+      if(u){say('Ehhez szerkesztői jogosultság kell.');return}
+      // Belépés után ide jövünk vissza; a szerkesztőből küldött hónapot addig megjegyezzük.
+      var n=$('notice');n.textContent='Ehhez be kell lépned. ';var a=h('a',null,'Belépés');a.href=HJ.loginUrl('');n.appendChild(a);n.hidden=false;
+    });
+  });
 }
 load();
 })();
