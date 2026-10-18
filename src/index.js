@@ -659,6 +659,50 @@ async function notifyNewEdition(env, budget) {
   }
 }
 
+// ---------- megosztási előnézet ----------
+
+// A főoldal fejlécébe a látható hónap címe és első hírei kerülnek, így egy hónap linkje
+// (például /?ho=2026-09) megosztáskor a saját címével jelenik meg a közösségi oldalakon.
+// A public/_headers biztonsági fejlécei a Worker válaszára nem mindig kerülnek rá, ezért itt is beállítjuk őket.
+const PAGE_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'",
+  'x-frame-options': 'DENY',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+  'cache-control': 'no-cache',
+};
+
+async function homePage(req, env, url) {
+  const res = await env.ASSETS.fetch(req);
+  if (!res.ok || !(res.headers.get('content-type') || '').includes('text/html')) return res;
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(PAGE_HEADERS)) headers.set(k, v);
+  headers.delete('content-length');
+  headers.delete('etag');
+  const { editions } = await loadMaps(env, false);
+  const visible = (e) => (e.stations || []).filter((s) => !s.draft && String(s.name || '').trim());
+  const ids = Object.keys(editions).filter((id) => visible(editions[id]).length).sort();
+  const want = url.searchParams.get('ho');
+  const id = ids.includes(want) ? want : ids[ids.length - 1];
+  if (!id) return new Response(res.body, { status: res.status, headers });
+  const ed = editions[id];
+  const real = (t) => { t = String(t || '').trim(); return t && !t.includes('[') ? t : ''; };
+  const title = `${real(ed.title) || `${ed.month} vonalai`} · Hírjárat`;
+  const day = (s) => { const m = String(s.date || '').match(/(\d+)\.?\s*$/); return m ? +m[1] : 99; };
+  const names = visible(ed).sort((a, b) => day(a) - day(b)).slice(0, 3).map((s) => String(s.name).replace(/\s+/g, ' ').trim());
+  const desc = `${ed.year}. ${String(ed.month || '').toLowerCase()} hírei metrótérképen: ${names.join(', ')}${visible(ed).length > 3 ? ' és a többi megálló' : ''}.`;
+  const pageUrl = `${env.SITE_URL || url.origin}/${id === want ? `?ho=${id}` : ''}`;
+  const set = (v) => ({ element(el) { el.setAttribute('content', v); } });
+  return new HTMLRewriter()
+    .on('title', { element(el) { el.setInnerContent(title); } })
+    .on('meta[name="description"]', set(desc))
+    .on('meta[property="og:title"]', set(title))
+    .on('meta[property="og:description"]', set(desc))
+    .on('meta[property="og:url"]', set(pageUrl))
+    .transform(new Response(res.body, { status: res.status, headers }));
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -666,6 +710,10 @@ export default {
       if (!env.DB) return err(503, 'A fiókok még nincsenek beállítva.');
       try { return await api(req, env, url); }
       catch (e) { console.error(e && e.stack || e); return err(500, 'Valami hiba történt. Próbáld újra.'); }
+    }
+    if (url.pathname === '/' || url.pathname === '/index.html') {
+      try { return await homePage(req, env, url); }
+      catch (e) { console.error('home preview failed', e && e.message); }
     }
     return env.ASSETS.fetch(req);
   },
