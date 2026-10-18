@@ -79,6 +79,8 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(
 .foot .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding-block:18px;font-size:14px;color:var(--muted)}
 .foot a{color:var(--muted)}
 .empty{padding:40px 0;color:var(--muted)}
+.map .empty{padding:48px 20px;text-align:center}
+.map .empty p{margin:0}
 
 /* Telefonon a térkép oldalra görgethető, hogy a feliratok olvashatók maradjanak */
 @media (max-width:700px){

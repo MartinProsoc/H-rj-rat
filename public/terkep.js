@@ -108,11 +108,26 @@ function buildSocial(edition,s,saved,comments){
   card.appendChild(box);
 }
 
+// Ha még nincs kint térkép (vagy épp egyik sem látható), hibaüzenet helyett ezt mutatjuk.
+function showEmpty(){
+  $('title').textContent='Hamarosan indul az első járat';
+  $('subtitle').textContent='A hónap fontos hírei itt jelennek meg metrótérképként: a témák a vonalak, a hírek a megállók.';
+  $('badge').hidden=true;
+  var map=$('map');map.innerHTML='';
+  var box=h('div','empty wrap');
+  box.appendChild(h('p',null,'Most még nincs kint térkép. Nézz vissza hamarosan!'));
+  map.appendChild(box);
+  $('mapHint').hidden=true;$('legend').innerHTML='';$('megallok').hidden=true;
+}
+
 // Előbb a szerkesztőben közzétett hónapok; ha a szerver nem érhető el, a tárolóban lévő fájl.
 var load=function(u){return fetch(u,{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.json()})};
 load('/api/terkep').catch(function(){return load('/adatok/terkep.json')}).then(function(data){
-  var ids=Object.keys(data.editions||{}).sort().reverse();
-  if(!ids.length)throw 0;
+  // Csak az a hónap számít, amelyiken van legalább egy látható (nem piszkozat) megálló.
+  var ids=Object.keys(data.editions||{}).filter(function(id){
+    var e=data.editions[id];return e&&(e.stations||[]).some(function(st){return !st.draft&&String(st.name||'').trim()});
+  }).sort().reverse();
+  if(!ids.length){showEmpty();return}
   var want=new URLSearchParams(location.search).get('ho');
   var cur=ids.indexOf(want)>=0?want:ids[0];
   if(ids.length>1){
