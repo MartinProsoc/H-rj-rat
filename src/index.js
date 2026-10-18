@@ -548,7 +548,7 @@ async function notifyPolicyChange(env, budget) {
   const site = env.SITE_URL || 'https://hirjarat.hu';
   const items = (Array.isArray(change.valtozasok) ? change.valtozasok : []).map(String);
   const effective = String(change.hatalyos || '');
-  const intro = 'Módosítottuk az adatkezelési tájékoztatónkat' + (effective ? `, az új szöveg ${effective}-tól hatályos.` : '.');
+  const intro = 'Módosítottuk az adatkezelési tájékoztatónkat.' + (effective ? ` Az új szöveg hatályos: ${effective}` : '');
   const outro = 'Ha nem értesz egyet a változással, a fiókodat a Fiókom oldalon bármikor törölheted. Kérdés esetén írj a support@hirjarat.hu címre.';
   let sent = 0;
   for (const u of results) {
