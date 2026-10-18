@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Belépés · Hírjárat</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="roundel" aria-hidden="true">H</span><b>Hírjárat</b></a>
+  <nav class="nav"><a href="/#megallok">Megállók</a><a href="/rolunk.html">Rólunk</a><a id="navAccount" href="/belepes.html">Belépés</a></nav>
+</div></header>
+<main class="wrap page narrow">
+  <h2>Belépés</h2>
+  <p>Fiókkal hozzászólhatsz a megállókhoz, elmentheted a kedvenceidet, és szólunk, ha megjelent az új térkép. Ha még nincs fiókod, az első belépéskor létrejön.</p>
+  <p class="notice" id="notice" hidden></p>
+  <a class="btn google" href="/api/auth/google">Belépés Google-fiókkal</a>
+  <p class="or">vagy</p>
+  <form id="emailForm" class="stack">
+    <label for="email">E-mail-cím</label>
+    <input id="email" type="email" autocomplete="email" required placeholder="nev@pelda.hu">
+    <button class="btn" type="submit">Belépő link küldése</button>
+    <p class="hint">Küldünk egy linket, azzal jelszó nélkül beléphetsz.</p>
+  </form>
+  <p class="hint">A belépéssel elfogadod a <a href="/rolunk.html#hozzaszolasok">hozzászólási szabályokat</a>. Hogy mit tárolunk, azt az <a href="/adatvedelem.html">adatkezelési tájékoztató</a> írja le.</p>
+</main>
+<footer class="foot"><div class="wrap">
+  <span>© 2026 Hírjárat</span>
+  <span><a href="/rolunk.html#impresszum">Kapcsolat</a> · <a href="/adatvedelem.html">Adatvédelem</a></span>
+</div></footer>
+<script src="/fiok.js"></script>
+<script src="/belepes-oldal.js"></script>
+</body>
+</html>

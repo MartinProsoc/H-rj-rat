@@ -1,9 +1,33 @@
-// Cloudflare-beállítás: a public mappa statikus weboldalként kerül ki.
+// Cloudflare-beállítás: a public mappa statikus weboldalként kerül ki,
+// az /api/* kéréseket pedig a src/index.js szolgálja ki (fiókok, kommentek, mentés).
 {
   "name": "hirjarat",
+  "main": "src/index.js",
   "compatibility_date": "2026-10-01",
   "assets": {
     "directory": "./public",
-    "not_found_handling": "404-page"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "hirjarat" }
+  ],
+  "triggers": {
+    // Naponta egyszer megnézi, megjelent-e új havi térkép, és ha igen, értesíti a feliratkozókat.
+    "crons": ["0 8 * * *"]
+  },
+  "vars": {
+    "SITE_URL": "https://hirjarat.hu",
+    "MAIL_FROM": "Hírjárat <noreply@hirjarat.hu>"
+  },
+  // Próbaváltozat (minden nem-main ághoz): adatbázis nélkül, így a fiókok ott nem működnek,
+  // és nem nyúl az élő adatokhoz. A cron sem fut rajta.
+  "previews": {
+    "vars": {
+      "SITE_URL": "https://hirjarat.hu",
+      "MAIL_FROM": "Hírjárat <noreply@hirjarat.hu>"
+    }
+  },
+  "observability": { "enabled": true }
 }

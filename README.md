@@ -1,16 +1,19 @@
 # Hírjárat weboldal
 
-Egyszerű, statikus oldal a hirjarat.hu-ra. A nyitóoldal a hónap metrótérképe, alatta a megállók (hírek) forrással. Nincs benne szerver, adatbázis vagy fizetős szolgáltatás.
+Oldal a hirjarat.hu-ra. A nyitóoldal a hónap metrótérképe, alatta a megállók (hírek) forrással. Az olvasók fiókot nyithatnak (e-mail vagy Google), hozzászólhatnak a megállókhoz, elmenthetik őket, és kérhetnek értesítőt az új térképről. Minden ingyenes szolgáltatáson fut (Cloudflare, Resend).
 
 ## Fájlok
 
 | Fájl | Mire való |
 |---|---|
-| `index.html` | Nyitóoldal: térkép, jelmagyarázat, megállók, Instagram-gomb |
-| `terkep.js` | Kirajzolja a térképet a `public/adatok/terkep.json`-ból |
+| `public/index.html` | Nyitóoldal: térkép, jelmagyarázat, megállók, Instagram-gomb |
+| `public/terkep.js` | Kirajzolja a térképet a `public/adatok/terkep.json`-ból, a megállók alá a Mentés gombot és a hozzászólásokat |
+| `public/belepes.html`, `fiok.html`, `moderacio.html` (+ `*-oldal.js`, `fiok.js`) | Belépés, Fiókom, hozzászólások moderálása |
+| `src/index.js` | A szerver (Cloudflare Worker): belépés, hozzászólások, mentések, értesítő. Az adatbázis (D1) tábláit magától létrehozza. |
+| `public/adatvedelem.html` | Adatkezelési tájékoztató |
 | `public/adatok/terkep.json` | A tartalom: a Hírjárat-szerkesztő biztonsági mentése. Most a kitalált októberi minta van benne. |
-| `rolunk.html` | Rólunk és kapcsolat |
-| `style.css`, `favicon.svg`, `404.html`, `_headers` | Megjelenés, ikon, hibaoldal, Cloudflare-beállítás |
+| `public/rolunk.html` | Rólunk, hozzászólási szabályok, kapcsolat |
+| `public/style.css`, `favicon.svg`, `404.html`, `_headers` | Megjelenés, ikon, hibaoldal, Cloudflare-beállítás |
 
 ## Közzététel
 
@@ -29,10 +32,21 @@ Amit a weboldal kihagy: a szerkesztőben piszkozatnak jelölt megállókat, és 
 
 Figyelem: a biztonsági mentésbe a feltöltött képek is belekerülnek, ezért nagy lehet. A Cloudflare egy fájlnál legfeljebb 25 MB-ot enged.
 
-## Élesítés előtt
+## Fiókok beállítása
 
-- Töltsd ki a `rolunk.html` Kapcsolat részét (`[NÉV vagy BECENÉV]`, `[E-MAIL]`). Nonprofit oldalként székhelyet nem kell megadni; ha később hirdetés vagy támogatás jön, ezt újra kell nézni.
-- Cseréld le a mintát a valódi havi mentésre, mert a mostani megállók kitaláltak.
+A fiókokhoz ezeket kell egyszer beállítani a Cloudflare-en, a `hirjarat` Worker → Settings → Variables and Secrets alatt (mind **Secret** típusú):
+
+| Név | Mi kerül bele |
+|---|---|
+| `RESEND_API_KEY` | A Resend API-kulcsa (resend.com, ingyenes: napi 100, havi 3000 levél). A Resendben a `hirjarat.hu` domaint hitelesíteni kell; a megadott DNS-rekordokat a Cloudflare DNS-be kell felvenni. Enélkül nem megy ki a belépő link. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application). Átirányítási címek: `https://hirjarat.hu/api/auth/google/callback`, `https://www.hirjarat.hu/api/auth/google/callback`. Enélkül a Google-gomb hibaüzenetet ad, az e-mailes belépés működik. |
+| `ADMIN_EMAILS` | A szerkesztő e-mail-címe (vesszővel több is). Ő látja a Moderálás oldalt, és bármely hozzászólást törölhet. |
+
+Az adatbázist (D1, `hirjarat`) a Cloudflare az első deploykor magától létrehozza. Ha a build mégis D1-hibával áll meg: Storage & Databases → D1 → Create, név `hirjarat`, majd a kapott `database_id`-t írd be a `wrangler.jsonc`-be.
+
+Az értesítő minden nap 8:00-kor (UTC) megnézi, van-e új hónap a `terkep.json`-ban, és ha igen, naponta legfeljebb 80 feliratkozónak küld levelet (a többieknek a következő napokon megy). A mintáról nem küld. A napi adag a `NOTIFY_DAILY_MAX` változóval állítható.
+
+Helyi kipróbálás: `npx wrangler dev --var DEV_LOGIN_LINKS:1 --var ADMIN_EMAILS:te@pelda.hu`. Ha nincs Resend-kulcs, a belépő link a belépés oldalon jelenik meg.
 
 ## Teendők
 
@@ -41,3 +55,7 @@ Figyelem: a biztonsági mentésbe a feltöltött képek is belekerülnek, ezért
 - [x] A hirjarat.hu a Cloudflare-en van (névszerverek átírva).
 - [x] A `hirjarat` Worker-hez saját domainként: `hirjarat.hu` és `www.hirjarat.hu`.
 - [x] Cloudflare Email Routing: `support@` és `info@hirjarat.hu` → Gmail.
+- [ ] Resend: fiók, a `hirjarat.hu` domain hitelesítése, `RESEND_API_KEY` secret.
+- [ ] Google belépés: OAuth kliens, `GOOGLE_CLIENT_ID` és `GOOGLE_CLIENT_SECRET` secret.
+- [ ] `ADMIN_EMAILS` secret a szerkesztő e-mail-címével.
+- [ ] Apple-belépés (később; évi 99 dolláros Apple fejlesztői fiók kell hozzá).

@@ -1,0 +1,448 @@
+// Hírjárat szerver: fiókok (e-mail és Google), kommentek, mentett megállók, értesítő az új térképről.
+// A statikus oldalt a Cloudflare assets szolgálja ki; ide csak az /api/* kérések jutnak.
+
+const SESSION_COOKIE = 'hj_session';
+const SESSION_DAYS = 90;
+const LOGIN_LINK_MINUTES = 20;
+const COMMENT_MAX = 1000;
+const NAME_MAX = 40;
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT UNIQUE,
+    google_sub TEXT UNIQUE,
+    name TEXT NOT NULL,
+    notify INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS sessions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    expires_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS login_tokens (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    expires_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    edition TEXT NOT NULL,
+    station TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    body TEXT NOT NULL,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS comments_edition ON comments(edition, created_at)`,
+  `CREATE TABLE IF NOT EXISTS reports (
+    comment_id INTEGER NOT NULL,
+    user_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (comment_id, user_id))`,
+  `CREATE TABLE IF NOT EXISTS favorites (
+    user_id TEXT NOT NULL,
+    edition TEXT NOT NULL,
+    station TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, edition, station))`,
+  `CREATE TABLE IF NOT EXISTS rate (
+    key TEXT NOT NULL,
+    ts INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS rate_key ON rate(key, ts)`,
+  `CREATE TABLE IF NOT EXISTS notified (
+    user_id TEXT NOT NULL,
+    edition TEXT NOT NULL,
+    PRIMARY KEY (user_id, edition))`,
+  `CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL)`,
+];
+
+let schemaReady = null;
+function ensureSchema(env) {
+  if (!schemaReady) schemaReady = env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s))).catch((e) => { schemaReady = null; throw e; });
+  return schemaReady;
+}
+
+// ---------- segédfüggvények ----------
+
+const now = () => Date.now();
+const enc = new TextEncoder();
+
+function b64url(bytes) {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function randomToken(n = 32) { return b64url(crypto.getRandomValues(new Uint8Array(n))); }
+async function sha256(text) { return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(text)))); }
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+}
+const err = (status, message) => json({ error: message }, status);
+
+function getCookie(req, name) {
+  const m = (req.headers.get('cookie') || '').match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
+  return m ? decodeURIComponent(m[1]) : null;
+}
+function cookie(name, value, maxAge) {
+  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+}
+function redirect(location, headers = {}) {
+  return new Response(null, { status: 302, headers: { location, 'cache-control': 'no-store', ...headers } });
+}
+
+function validEmail(e) { return typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
+function cleanName(n) { return String(n || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX); }
+function validKey(k) { return typeof k === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(k); }
+function isAdmin(env, user) {
+  const list = String(env.ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+  return !!(user && user.email && list.includes(user.email.toLowerCase()));
+}
+
+// Egyszerű, adatbázisban számolt korlát: legfeljebb `max` kérés `windowMs` alatt.
+async function limited(env, key, max, windowMs) {
+  const since = now() - windowMs;
+  const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM rate WHERE key = ? AND ts > ?').bind(key, since).first();
+  if (row.n >= max) return true;
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO rate (key, ts) VALUES (?, ?)').bind(key, now()),
+    env.DB.prepare('DELETE FROM rate WHERE ts < ?').bind(now() - 86400000),
+  ]);
+  return false;
+}
+
+async function currentUser(req, env) {
+  const token = getCookie(req, SESSION_COOKIE);
+  if (!token) return null;
+  const id = await sha256(token);
+  return env.DB.prepare(
+    'SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?'
+  ).bind(id, now()).first();
+}
+
+async function startSession(env, userId) {
+  const token = randomToken();
+  await env.DB.prepare('INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)')
+    .bind(await sha256(token), userId, now() + SESSION_DAYS * 86400000).run();
+  return cookie(SESSION_COOKIE, token, SESSION_DAYS * 86400);
+}
+
+function publicUser(env, u) {
+  return u ? { id: u.id, name: u.name, email: u.email, notify: !!u.notify, google: !!u.google_sub, admin: isAdmin(env, u) } : null;
+}
+
+async function sendEmail(env, to, subject, text, html) {
+  if (!env.RESEND_API_KEY) throw new Error('no-mail');
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: env.MAIL_FROM || 'Hírjárat <noreply@hirjarat.hu>', to: [to], subject, text, html }),
+  });
+  if (!res.ok) throw new Error('mail ' + res.status + ' ' + (await res.text()));
+}
+
+const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function mailHtml(title, lines, button) {
+  return `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#16181D">
+<p style="font-size:22px;font-weight:bold;margin:0 0 16px">Hírjárat</p>
+<p style="font-size:18px;font-weight:bold">${escHtml(title)}</p>
+${lines.map((l) => `<p>${escHtml(l)}</p>`).join('')}
+${button ? `<p><a href="${escHtml(button.url)}" style="display:inline-block;background:#16181D;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">${escHtml(button.label)}</a></p>` : ''}
+</div>`;
+}
+
+// Új felhasználó vagy meglévő megkeresése. Google-nél a megerősített e-mail-cím köti össze a két belépési módot.
+async function upsertUser(env, { email, googleSub, name }) {
+  let u = null;
+  if (googleSub) u = await env.DB.prepare('SELECT * FROM users WHERE google_sub = ?').bind(googleSub).first();
+  if (!u && email) u = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
+  if (u) {
+    if (googleSub && !u.google_sub) await env.DB.prepare('UPDATE users SET google_sub = ? WHERE id = ?').bind(googleSub, u.id).run();
+    return u;
+  }
+  const id = randomToken(12);
+  const display = cleanName(name) || 'Olvasó ' + id.slice(0, 4);
+  await env.DB.prepare('INSERT INTO users (id, email, google_sub, name, notify, created_at) VALUES (?, ?, ?, ?, 1, ?)')
+    .bind(id, email || null, googleSub || null, display, now()).run();
+  return env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
+}
+
+async function readJson(req) {
+  if (!(req.headers.get('content-type') || '').includes('application/json')) return null;
+  try { return await req.json(); } catch { return null; }
+}
+
+// ---------- útvonalak ----------
+
+async function api(req, env, url) {
+  const path = url.pathname;
+  const method = req.method;
+
+  // A módosító kéréseket csak a saját oldalunkról fogadjuk el (CSRF ellen).
+  if (method !== 'GET' && method !== 'HEAD') {
+    const origin = req.headers.get('origin');
+    if (origin !== url.origin) return err(403, 'Érvénytelen kérés.');
+  }
+
+  await ensureSchema(env);
+  const ip = req.headers.get('cf-connecting-ip') || 'ismeretlen';
+
+  // --- belépés e-maillel: egyszer használható link ---
+  if (path === '/api/auth/email' && method === 'POST') {
+    const body = await readJson(req);
+    const email = String(body && body.email || '').trim().toLowerCase();
+    if (!validEmail(email)) return err(400, 'Ez nem tűnik érvényes e-mail-címnek.');
+    if (await limited(env, 'mail:' + email, 3, 15 * 60000) || await limited(env, 'mailip:' + ip, 10, 60 * 60000))
+      return err(429, 'Túl sok próbálkozás. Várj egy kicsit, és próbáld újra.');
+    const token = randomToken();
+    await env.DB.prepare('INSERT INTO login_tokens (id, email, expires_at) VALUES (?, ?, ?)')
+      .bind(await sha256(token), email, now() + LOGIN_LINK_MINUTES * 60000).run();
+    const link = `${url.origin}/api/auth/email/verify?token=${token}`;
+    try {
+      await sendEmail(env, email, 'Belépés a Hírjáratra',
+        `Kattints erre a linkre a belépéshez (${LOGIN_LINK_MINUTES} percig érvényes): ${link}\n\nHa nem te kérted, hagyd figyelmen kívül ezt a levelet.`,
+        mailHtml('Belépés a Hírjáratra', [`A gombra kattintva beléphetsz. A link ${LOGIN_LINK_MINUTES} percig érvényes, és csak egyszer használható.`, 'Ha nem te kérted, hagyd figyelmen kívül ezt a levelet.'], { url: link, label: 'Belépés' }));
+    } catch (e) {
+      console.error('login mail failed', e && e.message);
+      if (env.DEV_LOGIN_LINKS === '1') return json({ ok: true, devLink: link });
+      return err(503, 'Most nem tudunk e-mailt küldeni. Próbáld újra később, vagy lépj be Google-lel.');
+    }
+    return json({ ok: true });
+  }
+
+  if (path === '/api/auth/email/verify' && method === 'GET') {
+    const token = url.searchParams.get('token') || '';
+    const id = await sha256(token);
+    const row = await env.DB.prepare('SELECT * FROM login_tokens WHERE id = ?').bind(id).first();
+    await env.DB.prepare('DELETE FROM login_tokens WHERE id = ? OR expires_at < ?').bind(id, now()).run();
+    if (!row || row.expires_at < now()) return redirect('/belepes.html?hiba=lejart');
+    const user = await upsertUser(env, { email: row.email });
+    return redirect('/fiok.html', { 'set-cookie': await startSession(env, user.id) });
+  }
+
+  // --- belépés Google-lel ---
+  if (path === '/api/auth/google' && method === 'GET') {
+    if (!env.GOOGLE_CLIENT_ID) return redirect('/belepes.html?hiba=google');
+    const state = randomToken(16);
+    const q = new URLSearchParams({
+      client_id: env.GOOGLE_CLIENT_ID,
+      redirect_uri: `${url.origin}/api/auth/google/callback`,
+      response_type: 'code',
+      scope: 'openid email profile',
+      state,
+      prompt: 'select_account',
+    });
+    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q, { 'set-cookie': cookie('hj_state', state, 600) });
+  }
+
+  if (path === '/api/auth/google/callback' && method === 'GET') {
+    const state = url.searchParams.get('state');
+    const code = url.searchParams.get('code');
+    const clear = cookie('hj_state', '', 0);
+    if (!code || !state || state !== getCookie(req, 'hj_state')) return redirect('/belepes.html?hiba=google', { 'set-cookie': clear });
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: `${url.origin}/api/auth/google/callback`, grant_type: 'authorization_code',
+      }),
+    });
+    if (!tokenRes.ok) return redirect('/belepes.html?hiba=google', { 'set-cookie': clear });
+    const tokens = await tokenRes.json();
+    const infoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { authorization: `Bearer ${tokens.access_token}` } });
+    if (!infoRes.ok) return redirect('/belepes.html?hiba=google', { 'set-cookie': clear });
+    const info = await infoRes.json();
+    const email = info.email && info.email_verified ? String(info.email).toLowerCase() : null;
+    const user = await upsertUser(env, { email, googleSub: String(info.sub), name: info.given_name || info.name });
+    const headers = new Headers({ location: '/fiok.html', 'cache-control': 'no-store' });
+    headers.append('set-cookie', clear);
+    headers.append('set-cookie', await startSession(env, user.id));
+    return new Response(null, { status: 302, headers });
+  }
+
+  if (path === '/api/auth/logout' && method === 'POST') {
+    const token = getCookie(req, SESSION_COOKIE);
+    if (token) await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(await sha256(token)).run();
+    return json({ ok: true }, 200, { 'set-cookie': cookie(SESSION_COOKIE, '', 0) });
+  }
+
+  const user = await currentUser(req, env);
+
+  // --- saját fiók ---
+  if (path === '/api/me' && method === 'GET') return json({ user: publicUser(env, user) });
+
+  if (path === '/api/me' && method === 'PATCH') {
+    if (!user) return err(401, 'Ehhez be kell lépned.');
+    const body = await readJson(req) || {};
+    const name = body.name !== undefined ? cleanName(body.name) : user.name;
+    if (!name) return err(400, 'Adj meg egy nevet.');
+    const notify = body.notify !== undefined ? (body.notify ? 1 : 0) : user.notify;
+    await env.DB.prepare('UPDATE users SET name = ?, notify = ? WHERE id = ?').bind(name, notify, user.id).run();
+    return json({ user: publicUser(env, { ...user, name, notify }) });
+  }
+
+  if (path === '/api/me' && method === 'DELETE') {
+    if (!user) return err(401, 'Ehhez be kell lépned.');
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM reports WHERE user_id = ? OR comment_id IN (SELECT id FROM comments WHERE user_id = ?)').bind(user.id, user.id),
+      env.DB.prepare('DELETE FROM comments WHERE user_id = ?').bind(user.id),
+      env.DB.prepare('DELETE FROM favorites WHERE user_id = ?').bind(user.id),
+      env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
+      env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
+    ]);
+    return json({ ok: true }, 200, { 'set-cookie': cookie(SESSION_COOKIE, '', 0) });
+  }
+
+  // --- kommentek ---
+  if (path === '/api/comments' && method === 'GET') {
+    const edition = url.searchParams.get('edition');
+    if (!validKey(edition)) return err(400, 'Hiányzó kiadás.');
+    const { results } = await env.DB.prepare(
+      `SELECT c.id, c.station, c.body, c.created_at, c.user_id, u.name FROM comments c JOIN users u ON u.id = c.user_id
+       WHERE c.edition = ? AND c.hidden = 0 ORDER BY c.created_at ASC LIMIT 2000`
+    ).bind(edition).all();
+    return json({
+      comments: results.map((c) => ({ id: c.id, station: c.station, body: c.body, createdAt: c.created_at, name: c.name, mine: !!user && c.user_id === user.id })),
+    });
+  }
+
+  if (path === '/api/comments' && method === 'POST') {
+    if (!user) return err(401, 'A hozzászóláshoz be kell lépned.');
+    const body = await readJson(req) || {};
+    const text = String(body.body || '').trim();
+    if (!validKey(body.edition) || !validKey(body.station)) return err(400, 'Hiányzó megálló.');
+    if (!text) return err(400, 'Üres a hozzászólás.');
+    if (text.length > COMMENT_MAX) return err(400, `Legfeljebb ${COMMENT_MAX} karakter lehet.`);
+    if (await limited(env, 'comment:' + user.id, 10, 60 * 60000)) return err(429, 'Most túl sokat írtál. Próbáld újra egy kicsit később.');
+    const r = await env.DB.prepare('INSERT INTO comments (edition, station, user_id, body, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, created_at')
+      .bind(body.edition, body.station, user.id, text, now()).first();
+    return json({ comment: { id: r.id, station: body.station, body: text, createdAt: r.created_at, name: user.name, mine: true } }, 201);
+  }
+
+  let m = path.match(/^\/api\/comments\/(\d+)$/);
+  if (m && method === 'DELETE') {
+    if (!user) return err(401, 'Ehhez be kell lépned.');
+    const c = await env.DB.prepare('SELECT * FROM comments WHERE id = ?').bind(+m[1]).first();
+    if (!c) return err(404, 'Nincs ilyen hozzászólás.');
+    if (c.user_id !== user.id && !isAdmin(env, user)) return err(403, 'Ezt nem törölheted.');
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM reports WHERE comment_id = ?').bind(c.id),
+      env.DB.prepare('DELETE FROM comments WHERE id = ?').bind(c.id),
+    ]);
+    return json({ ok: true });
+  }
+
+  m = path.match(/^\/api\/comments\/(\d+)\/report$/);
+  if (m && method === 'POST') {
+    if (!user) return err(401, 'A jelzéshez be kell lépned.');
+    await env.DB.prepare('INSERT OR IGNORE INTO reports (comment_id, user_id, created_at) VALUES (?, ?, ?)').bind(+m[1], user.id, now()).run();
+    return json({ ok: true });
+  }
+
+  // --- mentett megállók ---
+  if (path === '/api/favorites' && method === 'GET') {
+    if (!user) return json({ favorites: [] });
+    const { results } = await env.DB.prepare('SELECT edition, station, created_at FROM favorites WHERE user_id = ? ORDER BY created_at DESC').bind(user.id).all();
+    return json({ favorites: results.map((f) => ({ edition: f.edition, station: f.station, createdAt: f.created_at })) });
+  }
+
+  if (path === '/api/favorites' && (method === 'POST' || method === 'DELETE')) {
+    if (!user) return err(401, 'A mentéshez be kell lépned.');
+    const body = await readJson(req) || {};
+    if (!validKey(body.edition) || !validKey(body.station)) return err(400, 'Hiányzó megálló.');
+    if (method === 'POST') {
+      await env.DB.prepare('INSERT OR IGNORE INTO favorites (user_id, edition, station, created_at) VALUES (?, ?, ?, ?)').bind(user.id, body.edition, body.station, now()).run();
+    } else {
+      await env.DB.prepare('DELETE FROM favorites WHERE user_id = ? AND edition = ? AND station = ?').bind(user.id, body.edition, body.station).run();
+    }
+    return json({ ok: true });
+  }
+
+  // --- moderálás ---
+  if (path === '/api/admin/comments' && method === 'GET') {
+    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    const { results } = await env.DB.prepare(
+      `SELECT c.id, c.edition, c.station, c.body, c.hidden, c.created_at, u.name, u.email,
+        (SELECT COUNT(*) FROM reports r WHERE r.comment_id = c.id) AS reports
+       FROM comments c JOIN users u ON u.id = c.user_id
+       ORDER BY reports DESC, c.created_at DESC LIMIT 200`
+    ).all();
+    return json({ comments: results.map((c) => ({ id: c.id, edition: c.edition, station: c.station, body: c.body, hidden: !!c.hidden, createdAt: c.created_at, name: c.name, email: c.email, reports: c.reports })) });
+  }
+
+  m = path.match(/^\/api\/admin\/comments\/(\d+)$/);
+  if (m && method === 'PATCH') {
+    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    const body = await readJson(req) || {};
+    await env.DB.batch([
+      env.DB.prepare('UPDATE comments SET hidden = ? WHERE id = ?').bind(body.hidden ? 1 : 0, +m[1]),
+      env.DB.prepare('DELETE FROM reports WHERE comment_id = ?').bind(+m[1]),
+    ]);
+    return json({ ok: true });
+  }
+
+  return err(404, 'Nincs ilyen végpont.');
+}
+
+// ---------- értesítő az új havi térképről ----------
+
+async function notifyNewEdition(env) {
+  await ensureSchema(env);
+  const res = await env.ASSETS.fetch('https://hirjarat.hu/adatok/terkep.json');
+  if (!res.ok) return;
+  const data = await res.json();
+  const ids = Object.keys(data.editions || {}).sort();
+  const latest = ids[ids.length - 1];
+  if (!latest) return;
+  const ed = data.editions[latest];
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'notify_edition'").first();
+  // A minta-térképről nem küldünk értesítőt, de megjegyezzük, hogy az első igazi térkép már újnak számítson.
+  if (/minta/i.test(String(ed.badge || ''))) {
+    if (!row) await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('notify_edition', 'minta')").run();
+    return;
+  }
+  // Ha a minta nélkül indulnánk, az első futáskor csak megjegyezzük a kint lévő térképet.
+  if (!row) {
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('notify_edition', ?)").bind(latest).run();
+    return;
+  }
+  if (row.value !== latest) {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'notify_edition'").bind(latest),
+      env.DB.prepare('DELETE FROM notified WHERE edition != ?').bind(latest),
+    ]);
+  }
+  // Az ingyenes levélküldő naponta 100 levelet enged, ezért naponta csak egy adagot küldünk ki,
+  // a maradék a következő napokon megy (a belépő linkeknek is marad hely).
+  const perDay = Number(env.NOTIFY_DAILY_MAX || 80);
+  const { results } = await env.DB.prepare(
+    `SELECT id, email FROM users WHERE notify = 1 AND email IS NOT NULL
+     AND id NOT IN (SELECT user_id FROM notified WHERE edition = ?) ORDER BY created_at LIMIT ?`
+  ).bind(latest, perDay).all();
+  const title = String(ed.title || `${ed.month} vonalai`);
+  const site = env.SITE_URL || 'https://hirjarat.hu';
+  for (const u of results) {
+    try {
+      await sendEmail(env, u.email, `Új Hírjárat-térkép: ${title}`,
+        `Megjelent a havi térkép: ${title}\n${site}/?ho=${latest}\n\nLeiratkozás: a fiókodban kikapcsolhatod az értesítőt (${site}/fiok.html).`,
+        mailHtml(`Megjelent: ${title}`, ['Elkészült a hónap metrótérképe. Nézd meg, melyik megállónál hol tartanak a hírek.', 'Ha nem kérsz több ilyen levelet, a fiókodban kikapcsolhatod.'], { url: `${site}/?ho=${latest}`, label: 'A térkép megnyitása' }));
+      await env.DB.prepare('INSERT OR IGNORE INTO notified (user_id, edition) VALUES (?, ?)').bind(u.id, latest).run();
+    } catch (e) { console.error('notify failed', e && e.message); break; }
+  }
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname.startsWith('/api/')) {
+      if (!env.DB) return err(503, 'A fiókok még nincsenek beállítva.');
+      try { return await api(req, env, url); }
+      catch (e) { console.error(e && e.stack || e); return err(500, 'Valami hiba történt. Próbáld újra.'); }
+    }
+    return env.ASSETS.fetch(req);
+  },
+  async scheduled(event, env, ctx) {
+    if (env.DB) ctx.waitUntil(notifyNewEdition(env));
+  },
+};
