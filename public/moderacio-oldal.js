@@ -31,4 +31,27 @@ function load(){
   },function(e){say(e.status===403?'Ehhez szerkesztői jogosultság kell.':e.message)});
 }
 load();
+
+// Az adatkezelési tájékoztató változásáról szóló levél csak a szerkesztő jóváhagyása után megy ki.
+var pol=document.getElementById('policy'),polGo=document.getElementById('policyGo');
+function showPolicy(d){
+  var p=d.pending;if(!p){pol.hidden=true;return}
+  pol.hidden=false;
+  document.getElementById('policyHead').textContent='Új változat: '+p.version+(p.effective?' (hatályos: '+p.effective+')':'')+'. Mi változik:';
+  var ul=document.getElementById('policyItems');ul.innerHTML='';
+  p.items.forEach(function(t){ul.appendChild(el('li',null,t))});
+  var st=document.getElementById('policyState');
+  if(p.approved){
+    polGo.hidden=true;
+    st.textContent=p.sent>=p.recipients?'Kész: mind a '+p.recipients+' fiók megkapta a levelet.':'Jóváhagyva. Eddig '+p.sent+' / '+p.recipients+' fiók kapta meg. A levelek minden reggel 9–10 óra körül mennek ki, napi legfeljebb 80.';
+  }else{
+    polGo.hidden=false;
+    st.textContent=p.recipients+' fiók kapja meg. Jóváhagyás után a következő reggel indul a kiküldés.';
+  }
+  polGo.onclick=function(){
+    if(!confirm('Kiküldöd a levelet '+p.recipients+' fióknak? Ezt nem lehet visszavonni.'))return;
+    HJ.api('/api/admin/policy',{method:'POST',body:{version:p.version}}).then(showPolicy,function(e){alert(e.message)});
+  };
+}
+HJ.api('/api/admin/policy').then(showPolicy,function(){});
 })();

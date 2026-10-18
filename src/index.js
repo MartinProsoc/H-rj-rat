@@ -386,6 +386,25 @@ async function api(req, env, url) {
     return json({ ok: true });
   }
 
+  if (path === '/api/admin/policy' && (method === 'GET' || method === 'POST')) {
+    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    const p = await syncPolicy(env);
+    if (!p || !p.since) return json({ pending: null });
+    if (method === 'POST') {
+      const body = await readJson(req) || {};
+      if (body.version !== p.version) return err(409, 'Közben változott a leírás. Töltsd újra az oldalt.');
+      await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('policy_approved', ?)").bind(p.version).run();
+      p.approved = true;
+    }
+    const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE email IS NOT NULL AND created_at < ?').bind(p.since).first();
+    const sent = await env.DB.prepare('SELECT COUNT(*) AS n FROM policy_notified WHERE version = ?').bind(p.version).first();
+    return json({ pending: {
+      version: p.version, effective: String(p.change.hatalyos || ''),
+      items: (Array.isArray(p.change.valtozasok) ? p.change.valtozasok : []).map(String),
+      approved: p.approved, recipients: total.n, sent: sent.n,
+    } });
+  }
+
   return err(404, 'Nincs ilyen végpont.');
 }
 
@@ -393,19 +412,20 @@ async function api(req, env, url) {
 
 // Az adatkezelési tájékoztató változásáról minden fióknak szólunk (ez nem hírlevél, ezért nem függ az
 // értesítő beállításától). A változást a public/adatok/adatvedelem-valtozas.json írja le; ha abban
-// új verzió jelenik meg, a fiókok a napi keretből kapják meg a levelet. Visszaadja, hány levél ment ki.
-async function notifyPolicyChange(env, budget) {
+// új verzió jelenik meg, és a szerkesztő jóváhagyta, a fiókok a napi keretből kapják meg a levelet.
+// Beolvassa a változásleírást, és ha új verzió jelent meg, megjegyzi, mikortól érvényes.
+async function syncPolicy(env) {
   await ensureSchema(env);
   const res = await env.ASSETS.fetch('https://hirjarat.hu/adatok/adatvedelem-valtozas.json');
-  if (!res.ok) return 0;
+  if (!res.ok) return null;
   const change = await res.json();
   const version = String(change.verzio || '');
-  if (!version) return 0;
+  if (!version) return null;
   const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'policy_version'").first();
   // Az első futáskor a kint lévő változatot mindenki már ismeri (a regisztrációkor ezt fogadta el).
   if (!row) {
     await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('policy_version', ?)").bind(version).run();
-    return 0;
+    return { change, version, since: null };
   }
   if (row.value !== version) {
     // Aki ezután regisztrál, már az új szöveget látja, neki nem kell levél.
@@ -416,11 +436,19 @@ async function notifyPolicyChange(env, budget) {
     ]);
   }
   const since = await env.DB.prepare("SELECT value FROM settings WHERE key = 'policy_since'").first();
-  if (!since || budget <= 0) return 0;
+  const approved = await env.DB.prepare("SELECT value FROM settings WHERE key = 'policy_approved'").first();
+  return { change, version, since: since ? Number(since.value) : null, approved: !!approved && approved.value === version };
+}
+
+// A levél csak akkor megy ki, ha a szerkesztő a Moderálás oldalon jóváhagyta.
+async function notifyPolicyChange(env, budget) {
+  const p = await syncPolicy(env);
+  if (!p || !p.since || !p.approved || budget <= 0) return 0;
+  const { change, version } = p;
   const { results } = await env.DB.prepare(
     `SELECT id, email FROM users WHERE email IS NOT NULL AND created_at < ?
      AND id NOT IN (SELECT user_id FROM policy_notified WHERE version = ?) ORDER BY created_at LIMIT ?`
-  ).bind(Number(since.value), version, budget).all();
+  ).bind(p.since, version, budget).all();
   const site = env.SITE_URL || 'https://hirjarat.hu';
   const items = (Array.isArray(change.valtozasok) ? change.valtozasok : []).map(String);
   const effective = String(change.hatalyos || '');
