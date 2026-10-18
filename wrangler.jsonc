@@ -21,5 +21,13 @@
     "SITE_URL": "https://hirjarat.hu",
     "MAIL_FROM": "Hírjárat <noreply@hirjarat.hu>"
   },
+  // Próbaváltozat (minden nem-main ághoz): adatbázis nélkül, így a fiókok ott nem működnek,
+  // és nem nyúl az élő adatokhoz. A cron sem fut rajta.
+  "previews": {
+    "vars": {
+      "SITE_URL": "https://hirjarat.hu",
+      "MAIL_FROM": "Hírjárat <noreply@hirjarat.hu>"
+    }
+  },
   "observability": { "enabled": true }
 }
