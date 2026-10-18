@@ -42,7 +42,16 @@
     </div>
   </section>
 
-  <div class="map" id="map"><p class="empty wrap">Térkép betöltése…</p></div>
+  <div class="map" id="map"><div class="map-wait" role="status">
+    <!-- Helykitöltő, amíg a térkép betölt: lefoglalja a helyét, hogy az oldal ne ugorjon. -->
+    <svg viewBox="0 0 1080 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path d="M120 220H520L700 400H960"/><path d="M180 760H420L600 580L760 580L900 440"/>
+      <path d="M300 120V420L520 640V900"/><path d="M820 140V300L640 480L640 860"/>
+      <circle cx="520" cy="220" r="16"/><circle cx="700" cy="400" r="16"/><circle cx="420" cy="760" r="16"/>
+      <circle cx="300" cy="420" r="16"/><circle cx="520" cy="640" r="16"/><circle cx="820" cy="300" r="16"/><circle cx="640" cy="700" r="16"/>
+    </svg>
+    <p>Térkép betöltése…</p>
+  </div></div>
   <p class="hint" id="mapHint">Koppints egy megállóra, és odaugrasz a hírhez. Telefonon oldalra is húzhatod a térképet.</p>
   <ul class="legend" id="legend"></ul>
 
