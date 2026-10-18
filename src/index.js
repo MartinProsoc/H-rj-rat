@@ -1,6 +1,8 @@
 // Hírjárat szerver: fiókok (e-mail és Google), kommentek, mentett megállók, értesítő az új térképről.
 // A statikus oldalt a Cloudflare assets szolgálja ki; ide csak az /api/* kérések jutnak.
 
+import { checkComment, checkName } from './szuro.js';
+
 const SESSION_COOKIE = 'hj_session';
 const SESSION_DAYS = 90;
 const LOGIN_LINK_MINUTES = 20;
@@ -74,6 +76,7 @@ const SCHEMA = [
 const COLUMNS = [
   'ALTER TABLE users ADD COLUMN last_seen INTEGER',
   'ALTER TABLE users ADD COLUMN warned_at INTEGER',
+  'ALTER TABLE comments ADD COLUMN flagged TEXT',
 ];
 
 let schemaReady = null;
@@ -202,7 +205,9 @@ async function upsertUser(env, { email, googleSub, name }) {
     return u;
   }
   const id = randomToken(12);
-  const display = cleanName(name) || 'Olvasó ' + id.slice(0, 4);
+  // A Google-ből érkező név is átmegy a szűrőn; ha nem felel meg, semleges nevet kap.
+  const given = cleanName(name);
+  const display = given && !checkName(given) ? given : 'Olvasó ' + id.slice(0, 4);
   await env.DB.prepare('INSERT INTO users (id, email, google_sub, name, notify, created_at) VALUES (?, ?, ?, ?, 1, ?)')
     .bind(id, email || null, googleSub || null, display, now()).run();
   return env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
@@ -318,6 +323,10 @@ async function api(req, env, url) {
     const body = await readJson(req) || {};
     const name = body.name !== undefined ? cleanName(body.name) : user.name;
     if (!name) return err(400, 'Adj meg egy nevet.');
+    if (name !== user.name) {
+      const bad = checkName(name, { admin: isAdmin(env, user) });
+      if (bad) return err(400, bad);
+    }
     const notify = body.notify !== undefined ? (body.notify ? 1 : 0) : user.notify;
     await env.DB.prepare('UPDATE users SET name = ?, notify = ? WHERE id = ?').bind(name, notify, user.id).run();
     return json({ user: publicUser(env, { ...user, name, notify }) });
@@ -350,8 +359,11 @@ async function api(req, env, url) {
     if (!text) return err(400, 'Üres a hozzászólás.');
     if (text.length > COMMENT_MAX) return err(400, `Legfeljebb ${COMMENT_MAX} karakter lehet.`);
     if (await limited(env, 'comment:' + user.id, 10, 60 * 60000)) return err(429, 'Most túl sokat írtál. Próbáld újra egy kicsit később.');
-    const r = await env.DB.prepare('INSERT INTO comments (edition, station, user_id, body, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, created_at')
-      .bind(body.edition, body.station, user.id, text, now()).first();
+    // A szűrőn fennakadt hozzászólás rejtve mentődik, és a szerkesztő dönt róla a Moderálás oldalon.
+    const flagged = isAdmin(env, user) ? '' : checkComment(text);
+    const r = await env.DB.prepare('INSERT INTO comments (edition, station, user_id, body, hidden, flagged, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at')
+      .bind(body.edition, body.station, user.id, text, flagged ? 1 : 0, flagged || null, now()).first();
+    if (flagged) return json({ pending: true, message: 'Köszönjük! A hozzászólásod a szerkesztő jóváhagyása után jelenik meg.' }, 202);
     return json({ comment: { id: r.id, station: body.station, body: text, createdAt: r.created_at, name: user.name, mine: true } }, 201);
   }
 
@@ -398,12 +410,12 @@ async function api(req, env, url) {
   if (path === '/api/admin/comments' && method === 'GET') {
     if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
     const { results } = await env.DB.prepare(
-      `SELECT c.id, c.edition, c.station, c.body, c.hidden, c.created_at, u.name, u.email,
+      `SELECT c.id, c.edition, c.station, c.body, c.hidden, c.flagged, c.created_at, u.name, u.email,
         (SELECT COUNT(*) FROM reports r WHERE r.comment_id = c.id) AS reports
        FROM comments c JOIN users u ON u.id = c.user_id
-       ORDER BY reports DESC, c.created_at DESC LIMIT 200`
+       ORDER BY (c.flagged IS NOT NULL) DESC, reports DESC, c.created_at DESC LIMIT 200`
     ).all();
-    return json({ comments: results.map((c) => ({ id: c.id, edition: c.edition, station: c.station, body: c.body, hidden: !!c.hidden, createdAt: c.created_at, name: c.name, email: c.email, reports: c.reports })) });
+    return json({ comments: results.map((c) => ({ id: c.id, edition: c.edition, station: c.station, body: c.body, hidden: !!c.hidden, flagged: c.flagged || '', createdAt: c.created_at, name: c.name, email: c.email, reports: c.reports })) });
   }
 
   m = path.match(/^\/api\/admin\/comments\/(\d+)$/);
@@ -411,7 +423,8 @@ async function api(req, env, url) {
     if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
     const body = await readJson(req) || {};
     await env.DB.batch([
-      env.DB.prepare('UPDATE comments SET hidden = ? WHERE id = ?').bind(body.hidden ? 1 : 0, +m[1]),
+      // A szerkesztő döntése után a szűrő jelzése lekerül.
+      env.DB.prepare('UPDATE comments SET hidden = ?, flagged = NULL WHERE id = ?').bind(body.hidden ? 1 : 0, +m[1]),
       env.DB.prepare('DELETE FROM reports WHERE comment_id = ?').bind(+m[1]),
     ]);
     return json({ ok: true });

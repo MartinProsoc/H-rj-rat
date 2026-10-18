@@ -50,6 +50,10 @@ Az értesítő minden nap 8:00-kor (UTC) megnézi, van-e új hónap a `terkep.js
 
 Helyi kipróbálás: `npx wrangler dev --var DEV_LOGIN_LINKS:1 --var ADMIN_EMAILS:te@pelda.hu`. Ha nincs Resend-kulcs, a belépő link a belépés oldalon jelenik meg.
 
+## Hozzászólás-szűrő
+
+A `src/szuro.js` figyeli a durva és gyűlöletkeltő szavakat (magyarul és angolul), a linkeket, az e-mail-címeket, a telefonszámokat és a csupa nagybetűs szöveget. A fennakadt hozzászólás rejtve mentődik, és a Moderálás oldal tetején jelenik meg: **Megjelenhet** vagy **Törlés**. A sértő vagy a szerkesztőségnek fenntartott megjelenő nevet (Hírjárat, admin, moderátor, szerkesztő…) az oldal elutasítja; a szerkesztőre (`ADMIN_EMAILS`) ez nem vonatkozik. A szólisták a fájl elején bővíthetők.
+
 ## Az adatkezelési tájékoztató módosítása
 
 1. Írd át a `public/adatvedelem.html`-t, és benne a „Hatályos:” dátumot.
