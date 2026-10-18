@@ -78,6 +78,8 @@ const COLUMNS = [
   'ALTER TABLE users ADD COLUMN last_seen INTEGER',
   'ALTER TABLE users ADD COLUMN warned_at INTEGER',
   'ALTER TABLE comments ADD COLUMN flagged TEXT',
+  // Az értesítő leiratkozó linkjének kulcsa (belépés nélkül, egy kattintással lehet leiratkozni).
+  'ALTER TABLE users ADD COLUMN unsub TEXT',
 ];
 
 let schemaReady = null;
@@ -176,12 +178,12 @@ function publicUser(env, u) {
   return u ? { id: u.id, name: u.name, email: u.email, notify: !!u.notify, google: !!u.google_sub, admin: isAdmin(env, u) } : null;
 }
 
-async function sendEmail(env, to, subject, text, html) {
+async function sendEmail(env, to, subject, text, html, headers) {
   if (!env.RESEND_API_KEY) throw new Error('no-mail');
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM || 'Hírjárat <noreply@hirjarat.hu>', to: [to], subject, text, html }),
+    body: JSON.stringify({ from: env.MAIL_FROM || 'Hírjárat <noreply@hirjarat.hu>', to: [to], subject, text, html, ...(headers ? { headers } : {}) }),
   });
   if (!res.ok) throw new Error('mail ' + res.status + ' ' + (await res.text()));
 }
@@ -267,7 +269,7 @@ function mailRoute({ code, color, title, chip, paragraphs = [], heading, items =
 }
 
 // „Menetjegy” levél a havi térképhez: vonalanként hány megálló van a hónapban.
-function mailTicket({ title, chip, paragraphs = [], lines = [], button, small }) {
+function mailTicket({ title, chip, paragraphs = [], lines = [], button, small, smallLink }) {
   const list = lines.length ? `<table ${T} width="100%" style="margin:4px 0 18px">${lines.map((l) => {
     const cell = `padding:7px 0;border-bottom:1px solid #ECE8E0`;
     return `<tr><td style="${cell}"><span style="display:inline-block;min-width:22px;text-align:center;border:2px solid ${l.color};color:${MAIL.ink};border-radius:4px;padding:2px 4px;font:800 14px/1 ${MAIL.disp}">${escHtml(l.code)}</span>`
@@ -277,7 +279,8 @@ function mailTicket({ title, chip, paragraphs = [], lines = [], button, small })
   const inner = (chip ? mailChip(chip) : '')
     + `<h1 style="margin:12px 0 14px;font:800 30px/1.05 ${MAIL.disp};color:${MAIL.ink}">${escHtml(title)}</h1>`
     + paragraphs.map((p) => mailP(p)).join('') + list + mailButton(button, '6px 0 18px')
-    + (small ? mailP(small, `font-size:14px;color:${MAIL.muted}`) : '');
+    + (small ? `<p style="margin:0 0 14px;font:14px/1.55 ${MAIL.text};color:${MAIL.muted}">${escHtml(small)}`
+      + (smallLink ? ` <a href="${escHtml(smallLink.url)}" style="color:${MAIL.blue};text-decoration:underline">${escHtml(smallLink.label)}</a>` : '') + '</p>' : '');
   return mailFrame('H1 · H2 · H3 · H4', inner, '22px 26px 6px');
 }
 
@@ -310,8 +313,9 @@ async function api(req, env, url) {
   const path = url.pathname;
   const method = req.method;
 
-  // A módosító kéréseket csak a saját oldalunkról fogadjuk el (CSRF ellen).
-  if (method !== 'GET' && method !== 'HEAD') {
+  // A módosító kéréseket csak a saját oldalunkról fogadjuk el (CSRF ellen). Kivétel a leiratkozás:
+  // azt a levelező is küldheti, és ott maga a titkos link a jogosultság.
+  if (method !== 'GET' && method !== 'HEAD' && path !== '/api/leiratkozas') {
     const origin = req.headers.get('origin');
     if (origin !== url.origin) return err(403, 'Érvénytelen kérés.');
   }
@@ -403,6 +407,18 @@ async function api(req, env, url) {
     const token = getCookie(req, SESSION_COOKIE);
     if (token) await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(await sha256(token)).run();
     return json({ ok: true }, 200, { 'set-cookie': cookie(SESSION_COOKIE, '', 0) });
+  }
+
+  // --- leiratkozás az értesítőről, belépés nélkül ---
+  // Csak POST-ra iratkozik le, mert a levelezők víruskeresői a linkeket GET-tel előre megnyitják.
+  if (path === '/api/leiratkozas') {
+    const t = url.searchParams.get('t') || '';
+    if (method === 'GET') return redirect(`/leiratkozas?t=${encodeURIComponent(t)}`);
+    if (method !== 'POST') return err(405, 'Nem támogatott kérés.');
+    if (!/^[A-Za-z0-9_-]{20,64}$/.test(t)) return err(400, 'Ez a leiratkozó link nem érvényes.');
+    const { meta } = await env.DB.prepare('UPDATE users SET notify = 0 WHERE unsub = ?').bind(t).run();
+    if (!meta.changes) return err(404, 'Ez a leiratkozó link nem érvényes, vagy a fiókot már töröltük.');
+    return json({ ok: true });
   }
 
   const user = await currentUser(req, env);
@@ -804,7 +820,7 @@ async function notifyNewEdition(env, budget) {
   // Aki ma nem fért bele a keretbe, a következő napokon kapja meg.
   if (budget <= 0) return;
   const { results } = await env.DB.prepare(
-    `SELECT id, email FROM users WHERE notify = 1 AND email IS NOT NULL
+    `SELECT id, email, unsub FROM users WHERE notify = 1 AND email IS NOT NULL
      AND id NOT IN (SELECT user_id FROM notified WHERE edition = ?) ORDER BY created_at LIMIT ?`
   ).bind(latest, budget).all();
   const title = String(ed.title || `${ed.month} vonalai`);
@@ -818,13 +834,22 @@ async function notifyNewEdition(env, budget) {
   const site = env.SITE_URL || 'https://hirjarat.hu';
   for (const u of results) {
     try {
+      let unsub = u.unsub;
+      if (!unsub) {
+        unsub = randomToken();
+        await env.DB.prepare('UPDATE users SET unsub = ? WHERE id = ?').bind(unsub, u.id).run();
+      }
+      const page = `${site}/leiratkozas?t=${unsub}`;
       await sendEmail(env, u.email, `Új Hírjárat-térkép: ${title}`,
-        `Megjelent a havi térkép: ${title}\n${site}/?ho=${latest}\n\nLeiratkozás: a fiókodban kikapcsolhatod az értesítőt (${site}/fiok.html).`,
+        `Megjelent a havi térkép: ${title}\n${site}/?ho=${latest}\n\nLeiratkozás egy kattintással: ${page}`,
         mailTicket({
           title: `Megjelent: ${title}`, chip: 'Új járat', lines: mapLines,
           paragraphs: ['Elkészült a hónap metrótérképe. Nézd meg, melyik megállónál hol tartanak a hírek.'],
-          button: { url: `${site}/?ho=${latest}`, label: 'A térkép megnyitása' }, small: 'Ha nem kérsz több ilyen levelet, a fiókodban kikapcsolhatod.',
-        }));
+          button: { url: `${site}/?ho=${latest}`, label: 'A térkép megnyitása' },
+          small: 'Ha nem kérsz több ilyen levelet,', smallLink: { url: page, label: 'itt leiratkozhatsz.' },
+        }),
+        // A levelezők (Gmail, Apple Mail) ebből rakják ki a saját „Leiratkozás” gombjukat (RFC 8058).
+        { 'List-Unsubscribe': `<${site}/api/leiratkozas?t=${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
       await env.DB.prepare('INSERT OR IGNORE INTO notified (user_id, edition) VALUES (?, ?)').bind(u.id, latest).run();
     } catch (e) { console.error('notify failed', e && e.message); break; }
   }
