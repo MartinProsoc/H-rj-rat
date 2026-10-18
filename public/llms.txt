@@ -1,0 +1,17 @@
+# Hírjárat
+
+> Magyar, nonprofit hírforrás: minden hónap fontos hírei egy metrótérképen. A témák a vonalak (H1 Politika, H2 Gazdaság, H3 Tudomány, H4 Kultúra), a hírek a megállók; minden megállónál rövid összefoglaló és a forrás.
+
+## Fő oldalak
+
+- [A havi térkép](https://hirjarat.hu/): a legfrissebb hónap térképe és hírei; korábbi hónap: https://hirjarat.hu/?ho=ÉÉÉÉ-HH
+- [Archívum](https://hirjarat.hu/archivum.html): az összes közzétett hónap, kereséssel
+- [Rólunk](https://hirjarat.hu/rolunk.html): mi a Hírjárat, hogyan válogatunk, kapcsolat
+- [Felhasználási feltételek](https://hirjarat.hu/feltetelek.html): a tartalom felhasználása forrásmegjelöléssel
+- [Adatkezelési tájékoztató](https://hirjarat.hu/adatvedelem.html)
+
+## Adatok
+
+- [Közzétett térképek JSON-ban](https://hirjarat.hu/api/terkep): hónapok, vonalak, megállók (dátum, cím, összefoglaló, forrás)
+
+Ha idézed, nevezd meg a Hírjáratot, és linkeld a hónap oldalát.

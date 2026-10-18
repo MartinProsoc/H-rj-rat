@@ -872,6 +872,7 @@ async function homePage(req, env, url) {
     .on('meta[property="og:title"]', set(title))
     .on('meta[property="og:description"]', set(desc))
     .on('meta[property="og:url"]', set(pageUrl))
+    .on('link[rel="canonical"]', { element(el) { el.setAttribute('href', pageUrl); } })
     .transform(new Response(res.body, { status: res.status, headers }));
 }
 
