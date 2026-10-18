@@ -534,6 +534,12 @@ async function api(req, env, url) {
     if (method === 'POST') {
       const body = await readJson(req) || {};
       if (body.version !== p.version) return err(409, 'Közben változott a leírás. Töltsd újra az oldalt.');
+      if (body.skip) {
+        // Apró javításnál nem kell levél: a doboz eltűnik, a következő változásnál újra megjelenik.
+        if (p.approved) return err(409, 'A levelet már jóváhagytad.');
+        await env.DB.prepare("DELETE FROM settings WHERE key IN ('policy_since', 'policy_mail')").run();
+        return json({ pending: null });
+      }
       if (body.mail) {
         // Jóváhagyás után már nem írjuk át: lehet, hogy néhányan megkapták.
         if (p.approved) return err(409, 'A levelet már jóváhagytad, a szövege nem módosítható.');

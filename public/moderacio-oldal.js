@@ -46,6 +46,11 @@ function showPolicy(d){
   prev.srcdoc=d.pending.preview||'';
   prev.onload=function(){try{prev.style.height=prev.contentDocument.body.scrollHeight+'px'}catch(e){}};
   polEdit.hidden=!!p.approved;
+  var skip=document.getElementById('policySkip');skip.hidden=!!p.approved;
+  skip.onclick=function(){
+    if(!confirm('Erről a változásról nem megy ki levél, és a doboz eltűnik. Biztos?'))return;
+    HJ.api('/api/admin/policy',{method:'POST',body:{version:p.version,skip:true}}).then(showPolicy,function(e){alert(e.message)});
+  };
   polForm.hidden=true;
   document.getElementById('pmReset').hidden=!p.mail.edited;
   polEdit.onclick=function(){
