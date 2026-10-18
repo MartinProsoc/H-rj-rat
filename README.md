@@ -33,3 +33,10 @@ Figyelem: a biztonsági mentésbe a feltöltött képek is belekerülnek, ezért
 
 - Töltsd ki a `rolunk.html` Kapcsolat részét (`[NÉV vagy BECENÉV]`, `[E-MAIL]`). Nonprofit oldalként székhelyet nem kell megadni; ha később hirdetés vagy támogatás jön, ezt újra kell nézni.
 - Cseréld le a mintát a valódi havi mentésre, mert a mostani megállók kitaláltak.
+
+## Teendők
+
+- [ ] Kapcsolat rész kitöltése a `public/rolunk.html`-ben (név vagy becenév, e-mail).
+- [ ] A minta lecserélése az első valódi havi mentésre.
+- [ ] Amikor a hirjarat.hu bejegyzése végleges: a domain hozzáadása a Cloudflare-hez (névszerverek átírása a regisztrátornál), majd a Worker-hez saját domainként.
+- [ ] Ugyanekkor: Cloudflare Email Routing, `support@hirjarat.hu` → Gmail továbbítás.
