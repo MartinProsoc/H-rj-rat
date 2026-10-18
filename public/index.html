@@ -52,7 +52,10 @@
     </svg>
     <p>Térkép betöltése…</p>
   </div></div>
-  <p class="hint" id="mapHint">Koppints egy megállóra, és odaugrasz a hírhez. Telefonon oldalra is húzhatod a térképet.</p>
+  <div class="maprow" id="mapHint">
+    <p class="hint">Koppints egy megállóra, és odaugrasz a hírhez.</p>
+    <button class="zoombtn" type="button" id="zoomBtn" hidden>⤢ Teljes képernyő</button>
+  </div>
   <ul class="legend" id="legend"></ul>
 
   <section class="stops" id="megallok">
@@ -79,9 +82,20 @@
   <span><a href="rolunk.html#impresszum">Kapcsolat</a> · <a href="adatvedelem.html">Adatvédelem</a> · <a href="/feltetelek.html">Feltételek</a></span>
 </div></footer>
 
+<div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="A térkép teljes képernyőn" hidden>
+  <div class="zoombar">
+    <button type="button" id="zoomOut" aria-label="Kicsinyítés">−</button>
+    <span id="zoomLvl" aria-live="polite">100%</span>
+    <button type="button" id="zoomIn" aria-label="Nagyítás">+</button>
+    <button type="button" class="zoomclose" id="zoomClose">Bezárás ✕</button>
+  </div>
+  <div class="zoombox" id="zoomBox"></div>
+</div>
+
 <noscript><p class="wrap">A térkép megjelenítéséhez JavaScript kell.</p></noscript>
 <script src="/fiok.js"></script>
 <script src="/terkep-rajz.js"></script>
 <script src="/terkep.js"></script>
+<script src="/terkep-nagyito.js"></script>
 </body>
 </html>
