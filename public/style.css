@@ -123,3 +123,5 @@ input,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px 
 .modlist .muted{opacity:.6}
 .modlist .flag{margin:6px 0 0;width:max-content}
 .stack .btn{align-self:flex-start}
+
+#policy{margin-bottom:32px}
