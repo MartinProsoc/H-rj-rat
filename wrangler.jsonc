@@ -1,0 +1,9 @@
+// Cloudflare-beállítás: a public mappa statikus weboldalként kerül ki.
+{
+  "name": "hirjarat",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page"
+  }
+}

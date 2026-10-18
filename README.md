@@ -7,8 +7,8 @@ Egyszerű, statikus oldal a hirjarat.hu-ra. A nyitóoldal a hónap metrótérké
 | Fájl | Mire való |
 |---|---|
 | `index.html` | Nyitóoldal: térkép, jelmagyarázat, megállók, Instagram-gomb |
-| `terkep.js` | Kirajzolja a térképet az `adatok/terkep.json`-ból |
-| `adatok/terkep.json` | A tartalom: a Hírjárat-szerkesztő biztonsági mentése. Most a kitalált októberi minta van benne. |
+| `terkep.js` | Kirajzolja a térképet a `public/adatok/terkep.json`-ból |
+| `public/adatok/terkep.json` | A tartalom: a Hírjárat-szerkesztő biztonsági mentése. Most a kitalált októberi minta van benne. |
 | `rolunk.html` | Rólunk és kapcsolat |
 | `style.css`, `favicon.svg`, `404.html`, `_headers` | Megjelenés, ikon, hibaoldal, Cloudflare-beállítás |
 
@@ -16,12 +16,12 @@ Egyszerű, statikus oldal a hirjarat.hu-ra. A nyitóoldal a hónap metrótérké
 
 A Cloudflare ebből a GitHub-tárolóból építi az oldalt: minden `main`-re kerülő változás után pár percen belül élesben van.
 
-Első beállítás a Cloudflare-en: Create an app → Continue with GitHub → ez a tároló. Build parancs nincs, a kimeneti mappa a gyökér (`/`). Amikor a hirjarat.hu bejegyzése végleges, a projektben add hozzá saját domainként; a Cloudflare megmutatja, milyen névszervereket kell beállítani.
+Első beállítás a Cloudflare-en: Create an app → Continue with GitHub → ez a tároló. Build parancs nincs, a deploy parancs `npx wrangler deploy` (a beállítás a `wrangler.jsonc`-ben van). Amikor a hirjarat.hu bejegyzése végleges, a projektben add hozzá saját domainként; a Cloudflare megmutatja, milyen névszervereket kell beállítani.
 
 ## Havi frissítés
 
 1. A Hírjárat-szerkesztőben: **Biztonsági mentés** (letölt egy `hirjarat-mentes-ÉÉÉÉ-HH-NN.json` fájlt).
-2. Nevezd át `terkep.json`-ra, és cseréld le vele az `adatok/terkep.json`-t (GitHubon: `adatok` mappa → Add file → Upload files), vagy dobd be a Hírjárat projektbe, és Claude feltölti.
+2. Nevezd át `terkep.json`-ra, és cseréld le vele a `public/adatok/terkep.json`-t (GitHubon: `public/adatok` mappa → Add file → Upload files), vagy dobd be a Hírjárat projektbe, és Claude feltölti.
 
 Az oldal mindig a legújabb hónapot mutatja, a korábbiak a „Korábbi térképek” listából érhetők el.
 
