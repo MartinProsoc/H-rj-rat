@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fiókom · Hírjárat</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="roundel" aria-hidden="true">H</span><b>Hírjárat</b></a>
+  <nav class="nav"><a href="/#megallok">Megállók</a><a href="/rolunk.html">Rólunk</a><a id="navAccount" href="/belepes.html">Belépés</a></nav>
+</div></header>
+<main class="wrap page narrow" id="account" hidden>
+  <h2>Fiókom</h2>
+  <p class="hint" id="who"></p>
+  <form id="profileForm" class="stack">
+    <label for="name">Megjelenő név a hozzászólásoknál</label>
+    <input id="name" maxlength="40" required>
+    <label class="check"><input id="notify" type="checkbox"> Kérek e-mailt, ha megjelent az új havi térkép</label>
+    <button class="btn" type="submit">Mentés</button>
+    <p class="hint" id="profileMsg" role="status"></p>
+  </form>
+
+  <h2>Elmentett megállók</h2>
+  <ul class="favlist" id="favs"></ul>
+  <p class="hint" id="favEmpty" hidden>Még nincs elmentett megállód. A térkép alatti híreknél a ☆ Mentés gombbal tehetsz ide.</p>
+
+  <p id="modLink" hidden><a href="/moderacio.html">Hozzászólások moderálása</a></p>
+
+  <h2>Kilépés és törlés</h2>
+  <div class="row">
+    <button class="btn ghost" id="logout" type="button">Kilépés</button>
+    <button class="btn danger" id="deleteAcc" type="button">Fiók törlése</button>
+  </div>
+  <p class="hint">A fiók törlésével a hozzászólásaid és a mentett megállóid is véglegesen törlődnek.</p>
+</main>
+<main class="wrap page narrow" id="anon" hidden>
+  <h2>Nem vagy belépve</h2>
+  <p><a href="/belepes.html">Belépés</a></p>
+</main>
+<footer class="foot"><div class="wrap">
+  <span>© 2026 Hírjárat</span>
+  <span><a href="/rolunk.html#impresszum">Kapcsolat</a> · <a href="/adatvedelem.html">Adatvédelem</a></span>
+</div></footer>
+<script src="/fiok.js"></script>
+<script src="/fiok-oldal.js"></script>
+</body>
+</html>

@@ -139,10 +139,80 @@ function render(data,id){
     var src=real(s.source);if(src)c.appendChild(h('p','src','Forrás: '+src));
     cards.appendChild(c);
   });
+  loadSocial(id,list);
   var handle=real(ed.handle).replace(/^@/,'');
   if(handle&&/^[A-Za-z0-9._]+$/.test(handle)){$('follow').hidden=false;$('followLink').href='https://www.instagram.com/'+handle+'/';$('followLink').textContent='Kövess: @'+handle}
   else $('follow').hidden=true;
   $('year').textContent=ed.year||new Date().getFullYear();
+}
+
+// ---------- Mentés és hozzászólások a megállóknál (csak ha a fiókok be vannak kapcsolva) ----------
+var social={edition:null,user:null};
+function loadSocial(id,list){
+  social.edition=id;
+  if(!window.HJ)return;
+  var comP=HJ.api('/api/comments?edition='+encodeURIComponent(id)).catch(function(){return null});
+  var favP=HJ.me().then(function(u){social.user=u;return u?HJ.api('/api/favorites'):{favorites:[]}}).catch(function(){return {favorites:[]}});
+  Promise.all([comP,favP]).then(function(r){
+    if(social.edition!==id||!r[0])return;
+    var favs={};(r[1].favorites||[]).forEach(function(f){if(f.edition===id)favs[f.station]=true});
+    var by={};r[0].comments.forEach(function(c){(by[c.station]=by[c.station]||[]).push(c)});
+    list.forEach(function(s){buildSocial(id,s,!!favs[s.id],by[s.id]||[])});
+    if(location.hash){var t=document.querySelector(location.hash);if(t)t.scrollIntoView()}
+  });
+}
+function buildSocial(edition,s,saved,comments){
+  var card=$('m-'+s.id);if(!card)return;
+  var box=h('div','social');
+  var save=h('button','savebtn');save.type='button';
+  var setSaved=function(v){saved=v;save.setAttribute('aria-pressed',v?'true':'false');save.textContent=v?'★ Elmentve':'☆ Mentés'};
+  setSaved(saved);
+  save.addEventListener('click',function(){
+    if(!social.user){location.href=HJ.loginUrl('#m-'+s.id);return}
+    var next=!saved;setSaved(next);
+    HJ.api('/api/favorites',{method:next?'POST':'DELETE',body:{edition:edition,station:s.id}}).catch(function(e){setSaved(!next);alert(e.message)});
+  });
+  box.appendChild(save);
+  var det=h('details','comments');
+  var sum=h('summary');det.appendChild(sum);
+  var ul=h('ul','clist');det.appendChild(ul);
+  var count=function(){sum.textContent='Hozzászólások ('+ul.children.length+')'};
+  var addItem=function(c){
+    var li=h('li');
+    var head=h('p','cmeta');head.appendChild(h('b',null,c.name));head.appendChild(document.createTextNode(' · '+HJ.fmtDate(c.createdAt)));
+    li.appendChild(head);li.appendChild(h('p','cbody',c.body));
+    var acts=h('p','cacts');
+    if(c.mine||(social.user&&social.user.admin)){
+      var del=h('button','linkbtn','Törlés');del.type='button';
+      del.addEventListener('click',function(){if(!confirm('Biztosan törlöd ezt a hozzászólást?'))return;HJ.api('/api/comments/'+c.id,{method:'DELETE'}).then(function(){li.remove();count()},function(e){alert(e.message)})});
+      acts.appendChild(del);
+    }
+    if(social.user&&!c.mine){
+      var rep=h('button','linkbtn','Jelentés');rep.type='button';
+      rep.addEventListener('click',function(){if(!confirm('Jelented ezt a hozzászólást a szerkesztőnek?'))return;HJ.api('/api/comments/'+c.id+'/report',{method:'POST'}).then(function(){rep.textContent='Jelentve';rep.disabled=true},function(e){alert(e.message)})});
+      acts.appendChild(rep);
+    }
+    if(acts.childNodes.length)li.appendChild(acts);
+    ul.appendChild(li);
+  };
+  comments.forEach(addItem);count();
+  if(social.user){
+    var form=h('form','cform');
+    var lab=h('label','sr','Hozzászólás');var ta=h('textarea');ta.id='c-'+s.id;lab.htmlFor=ta.id;ta.maxLength=1000;ta.rows=3;ta.required=true;ta.placeholder='Mit gondolsz erről a megállóról?';
+    var btn=h('button',null,'Elküldöm');btn.type='submit';
+    var msg=h('p','cmsg');
+    form.appendChild(lab);form.appendChild(ta);form.appendChild(btn);form.appendChild(msg);
+    form.addEventListener('submit',function(ev){
+      ev.preventDefault();var text=ta.value.trim();if(!text)return;btn.disabled=true;msg.textContent='';
+      HJ.api('/api/comments',{method:'POST',body:{edition:edition,station:s.id,body:text}}).then(function(d){addItem(d.comment);count();ta.value=''},function(e){msg.textContent=e.message}).then(function(){btn.disabled=false});
+    });
+    det.appendChild(form);
+  }else{
+    var p=h('p','cmeta');var a=h('a',null,'Lépj be');a.href=HJ.loginUrl('#m-'+s.id);
+    p.appendChild(a);p.appendChild(document.createTextNode(', és szólj hozzá.'));det.appendChild(p);
+  }
+  box.appendChild(det);
+  card.appendChild(box);
 }
 
 fetch('adatok/terkep.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(data){
