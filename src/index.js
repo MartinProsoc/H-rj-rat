@@ -189,19 +189,19 @@ const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<':
 // Levélsablonok. Csak táblázat és inline stílus, mert a levelezők többsége mást nem ért.
 // A Barlow betűtípus a levelezőkben nem töltődik be, ezért mindenhol van tartalék.
 const MAIL = {
-  ink: '#16181D', body: '#3A3E46', muted: '#5A5E66', rule: '#D2CDC3', ground: '#F4F1EA', yellow: '#EDB800',
+  ink: '#16181D', blue: '#005CA5', body: '#3A3E46', muted: '#5A5E66', rule: '#D2CDC3', ground: '#F4F1EA', yellow: '#EDB800',
   lines: ['#E41F18', '#005CA5', '#3F9C2C', '#EDB800'],
   disp: "'Barlow Condensed','Arial Narrow',Arial,sans-serif",
   text: "Barlow,'Helvetica Neue',Arial,sans-serif",
 };
+// A vonalak színéhez tartozó képek neve a public/level mappában.
+const MAIL_LINE_NAMES = { '#005CA5': 'kek', '#3F9C2C': 'zold', '#E41F18': 'piros' };
 const T = 'role="presentation" cellpadding="0" cellspacing="0"';
-function textOn(hex) {
-  const n = parseInt(String(hex).slice(1), 16);
-  return ((n >> 16 & 255) * 0.299 + (n >> 8 & 255) * 0.587 + (n & 255) * 0.114) / 255 > 0.6 ? MAIL.ink : '#FFFFFF';
-}
 const mailP = (t, extra = '') => `<p style="margin:0 0 14px;font:16px/1.55 ${MAIL.text};color:${MAIL.body};${extra}">${escHtml(t)}</p>`;
-const mailChip = (t) => `<span style="display:inline-block;background:${MAIL.yellow};color:${MAIL.ink};border-radius:999px;padding:5px 12px;font:700 13px/1 ${MAIL.text}">${escHtml(t)}</span>`;
-const mailButton = (b, margin) => `<table ${T} style="margin:${margin}"><tr><td style="background:${MAIL.ink};border-radius:999px"><a href="${escHtml(b.url)}" style="display:inline-block;padding:13px 24px;font:700 16px/1 ${MAIL.text};color:#FFFFFF;text-decoration:none">${escHtml(b.label)}</a></td></tr></table>`;
+// A Gmail sötét módja a sötét szöveget világosra, a világos hátteret sötétre cseréli, a színeseket meghagyja.
+// Ezért nincs sötét gomb és nincs sötét szöveg színes háttéren: a jelvény keretes, a gomb kék.
+const mailChip = (t, color = MAIL.yellow) => `<span style="display:inline-block;border:2px solid ${color};color:${MAIL.ink};border-radius:999px;padding:4px 11px;font:700 13px/1 ${MAIL.text}">${escHtml(t)}</span>`;
+const mailButton = (b, margin) => `<table ${T} style="margin:${margin}"><tr><td style="background:${MAIL.blue};border-radius:999px"><a href="${escHtml(b.url)}" style="display:inline-block;padding:13px 24px;font:700 16px/1 ${MAIL.text};color:#FFFFFF;text-decoration:none">${escHtml(b.label)}</a></td></tr></table>`;
 
 // Közös keret: krémszínű alap, fehér kártya, felül a négy vonal színcsíkja, alul a lábléc.
 function mailFrame(label, inner, pad) {
@@ -222,29 +222,40 @@ function mailFrame(label, inner, pad) {
 
 // „Vonalrajz” levél: a tartalom egy metróvonal, minden bekezdés egy megálló, a gomb a végállomás.
 function mailRoute({ code, color, title, chip, paragraphs = [], heading, items = [], after = [], button, small }) {
-  const stop = (content, big, last) => {
-    const dot = big ? 18 : 12, bw = big ? 5 : 4;
-    return `<tr><td width="34" style="vertical-align:top;border-left:6px solid ${last ? '#FFFFFF' : color};padding:0">`
-      + `<span style="display:inline-block;width:${dot}px;height:${dot}px;border:${bw}px solid ${last ? MAIL.ink : color};border-radius:50%;background:#FFFFFF;margin-left:${-(dot / 2 + bw + 3)}px;margin-top:2px"></span></td>`
-      + `<td style="padding:0 0 16px">${content}</td></tr>`;
+  // Minden megálló egy sor. A vonal a bal cella háttérképe (függőlegesen ismétlődő csík), a karika egy kép a cella
+  // tetején, ami eltakarja alatta a vonalat. Így semmi sem lóg egymásra: a Gmail a negatív margót eldobja, és a sötét
+  // módja a képeket nem színezi át. Az utolsó cellában csak egy rövid csonk vezet a karikáig.
+  const site = 'https://hirjarat.hu/level';
+  const name = MAIL_LINE_NAMES[color] || 'kek';
+  const stop = (content, kind) => {
+    const big = kind === 'first', last = kind === 'last', size = big ? 28 : 20;
+    const img = (file, w, h) => `<img src="${site}/${file}.png" width="${w}" height="${h}" alt="" style="display:block;margin:0 auto;border:0">`;
+    const ring = img(`karika-${name}${big ? '-nagy' : ''}`, size, size);
+    // A gomb magasabb a szövegsornál, ezért az utolsó karika lejjebb ül, és egy csonk köti a vonalhoz.
+    const gutter = last ? img(`csonk-${name}`, 30, 11) + ring : ring;
+    const line = last ? '' : ` background="${site}/vonal-${name}.png"`;
+    const lineStyle = last ? '' : `background:url(${site}/vonal-${name}.png) repeat-y;`;
+    return `<tr><td width="30" align="center"${line} style="width:30px;padding:0;vertical-align:top;font-size:0;line-height:0;${lineStyle}">${gutter}</td>`
+      + `<td style="padding:${kind === 'mid' ? 2 : 0}px 0 ${last ? 0 : 16}px 14px;vertical-align:top">${content}</td></tr>`;
   };
   let rows = stop(`<p style="margin:0 0 4px;font:700 12px/1 ${MAIL.text};letter-spacing:.16em;text-transform:uppercase;color:${MAIL.muted}">Következő megálló</p>`
-    + `<h1 style="margin:0 0 6px;font:800 32px/1.05 ${MAIL.disp};color:${MAIL.ink}">${escHtml(title)}</h1>${chip ? mailChip(chip) : ''}`, true);
-  for (const p of paragraphs) rows += stop(mailP(p, 'margin:0'));
+    + `<h1 style="margin:0 0 6px;font:800 32px/1.05 ${MAIL.disp};color:${MAIL.ink}">${escHtml(title)}</h1>${chip ? mailChip(chip, color) : ''}`, 'first');
+  for (const p of paragraphs) rows += stop(mailP(p, 'margin:0'), 'mid');
   if (items.length) {
     rows += stop((heading ? `<p style="margin:4px 0 8px;font:700 13px/1 ${MAIL.text};letter-spacing:.14em;text-transform:uppercase;color:${MAIL.muted}">${escHtml(heading)}</p>` : '')
-      + `<table ${T}>${items.map((i) => `<tr><td style="vertical-align:top;padding:7px 10px 0 0"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color}"></span></td><td style="padding:0 0 8px;font:16px/1.55 ${MAIL.text};color:${MAIL.body}">${escHtml(i)}</td></tr>`).join('')}</table>`);
+      + `<table ${T}>${items.map((i) => `<tr><td style="vertical-align:top;padding:7px 10px 0 0"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color}"></span></td><td style="padding:0 0 8px;font:16px/1.55 ${MAIL.text};color:${MAIL.body}">${escHtml(i)}</td></tr>`).join('')}</table>`, 'mid');
   }
-  for (const p of after) rows += stop(mailP(p, 'margin:0'));
-  rows += stop(mailButton(button, '0') + (small ? mailP(small, `margin:12px 0 0;font-size:14px;color:${MAIL.muted}`) : ''), false, true);
-  return mailFrame(`${code} vonal`, `<table ${T} width="100%">${rows}</table>`, '26px 26px 4px 38px');
+  for (const p of after) rows += stop(mailP(p, 'margin:0'), 'mid');
+  rows += stop(mailButton(button, '0'), 'last');
+  if (small) rows += `<tr><td></td><td style="padding:14px 0 0 14px">${mailP(small, `margin:0;font-size:14px;color:${MAIL.muted}`)}</td></tr>`;
+  return mailFrame(`${code} vonal`, `<table ${T} width="100%">${rows}</table>`, '26px 26px 22px');
 }
 
 // „Menetjegy” levél a havi térképhez: vonalanként hány megálló van a hónapban.
 function mailTicket({ title, chip, paragraphs = [], lines = [], button, small }) {
   const list = lines.length ? `<table ${T} width="100%" style="margin:4px 0 18px">${lines.map((l) => {
     const cell = `padding:7px 0;border-bottom:1px solid #ECE8E0`;
-    return `<tr><td style="${cell}"><span style="display:inline-block;min-width:26px;text-align:center;background:${l.color};color:${textOn(l.color)};border-radius:4px;padding:3px 5px;font:800 14px/1 ${MAIL.disp}">${escHtml(l.code)}</span>`
+    return `<tr><td style="${cell}"><span style="display:inline-block;min-width:22px;text-align:center;border:2px solid ${l.color};color:${MAIL.ink};border-radius:4px;padding:2px 4px;font:800 14px/1 ${MAIL.disp}">${escHtml(l.code)}</span>`
       + `<span style="font:600 15px/1 ${MAIL.text};color:${MAIL.ink};padding-left:8px">${escHtml(l.name)}</span></td>`
       + `<td align="right" style="${cell};font:14px/1 ${MAIL.text};color:${MAIL.muted}">${l.count} megálló</td></tr>`;
   }).join('')}</table>` : '';
