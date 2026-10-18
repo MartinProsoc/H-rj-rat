@@ -39,5 +39,5 @@ Figyelem: a biztonsági mentésbe a feltöltött képek is belekerülnek, ezért
 - [x] Kapcsolat rész kitöltése a `public/rolunk.html`-ben (support@hirjarat.hu).
 - [ ] A minta lecserélése az első valódi havi mentésre.
 - [x] A hirjarat.hu a Cloudflare-en van (névszerverek átírva).
-- [ ] A `hirjarat` Worker-hez saját domainként: `hirjarat.hu` és `www.hirjarat.hu`.
+- [x] A `hirjarat` Worker-hez saját domainként: `hirjarat.hu` és `www.hirjarat.hu`.
 - [x] Cloudflare Email Routing: `support@` és `info@hirjarat.hu` → Gmail.
