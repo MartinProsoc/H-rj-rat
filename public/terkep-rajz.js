@@ -6,7 +6,8 @@ var $=function(id){return document.getElementById(id)};
 
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function lum(hex){var n=parseInt(String(hex).slice(1),16)||0;var c=[n>>16&255,n>>8&255,n&255].map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
-function textOn(hex){return lum(hex)>.4?'#16181D':'#FFFFFF'}
+// A vonal színén az a betűszín, amelyik jobban olvasható (fehér vagy sötét, WCAG kontraszt szerint).
+function textOn(hex){var L=lum(hex);return (L+.05)/(lum('#16181D')+.05)>=1.05/(L+.05)?'#16181D':'#FFFFFF'}
 // A szerkesztőben a [szögletes zárójeles] szöveg kitöltendő helyőrző: a weboldalon nem jelenik meg.
 function real(t){t=String(t||'').trim();return t&&!/^\[.*\]$/.test(t)&&t.indexOf('[')<0?t:''}
 function el(tag,attrs,parent){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
@@ -73,7 +74,7 @@ function drawMap(ed,box){
   if(!all.length){box.innerHTML='<p class="empty wrap">Ehhez a hónaphoz még nincs térkép.</p>';return}
   var y0=Math.max(0,Math.min.apply(null,all.map(function(p){return p.y}))-110);
   var y1=Math.min(1350,Math.max.apply(null,all.map(function(p){return p.y}))+110);
-  var svg=el('svg',{viewBox:'0 '+y0+' 1080 '+(y1-y0),role:'img','aria-label':(ed.title||'Havi térkép')+': '+Object.keys(st).length+' megálló'});
+  var svg=el('svg',{viewBox:'0 '+y0+' 1080 '+(y1-y0),role:'group','aria-label':(ed.title||'Havi térkép')+': '+Object.keys(st).length+' megálló'});
   ed.lines.forEach(function(l){
     if(l._pts.length<2)return;
     var d=pathD(l._pts,40);
@@ -83,7 +84,7 @@ function drawMap(ed,box){
   });
   Object.keys(st).forEach(function(id){
     var s=st[id],m=mem[id]||[],r=m.length>1?20:12;
-    var a=el('a',{href:'#m-'+s.id,class:'stn','aria-label':(s.date?s.date+', ':'')+String(s.name||'').replace(/\n/g,' ')},svg);
+    var a=el('a',{href:'#m-'+s.id,class:'stn','aria-label':(s.date?String(s.date).toUpperCase()+' ':'')+String(s.name||'').replace(/\n/g,' ')},svg);
     el('circle',{cx:s.x,cy:s.y,r:r+18,fill:'transparent'},a);
     if(s.breaking)el('circle',{cx:s.x,cy:s.y,r:r+14,fill:'none',style:'stroke:var(--ink)','stroke-width':4,'stroke-dasharray':'8 7'},a);
     var c=el('circle',{class:'m',cx:s.x,cy:s.y,r:r,style:'fill:var(--panel)','stroke-width':m.length>1?8:7},a);

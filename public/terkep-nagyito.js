@@ -8,7 +8,7 @@ if(!btn||!zoom)return;
 var STEPS=[1,1.5,2,3,4],step=0,svg=null,aspect=1,opener=null;
 
 // A gomb csak akkor látszik, ha van kirajzolt térkép.
-new MutationObserver(function(){btn.hidden=!map.querySelector('svg[role="img"]')}).observe(map,{childList:true});
+new MutationObserver(function(){btn.hidden=!map.querySelector('svg[role="group"]')}).observe(map,{childList:true});
 
 function size(keepCenter){
   if(!svg)return;
@@ -21,7 +21,7 @@ function size(keepCenter){
   $('zoomOut').disabled=step===0;$('zoomIn').disabled=step===STEPS.length-1;
 }
 function open(){
-  var src=map.querySelector('svg[role="img"]');if(!src)return;
+  var src=map.querySelector('svg[role="group"]');if(!src)return;
   opener=document.activeElement;
   svg=src.cloneNode(true);svg.removeAttribute('role');svg.setAttribute('aria-hidden','true');
   var vb=svg.viewBox.baseVal;aspect=vb&&vb.height?vb.width/vb.height:1;
@@ -42,7 +42,17 @@ $('zoomIn').addEventListener('click',function(){if(step<STEPS.length-1){step++;s
 $('zoomOut').addEventListener('click',function(){if(step>0){step--;size(true)}});
 window.addEventListener('popstate',function(){close(true)});
 window.addEventListener('resize',function(){size(true)});
-document.addEventListener('keydown',function(e){if(!zoom.hidden&&e.key==='Escape')close(false)});
+document.addEventListener('keydown',function(e){
+  if(zoom.hidden)return;
+  if(e.key==='Escape')close(false);
+  // A Tab a nagyítón belül marad (gombok és megállók között körbe).
+  if(e.key==='Tab'){
+    var f=[].slice.call(zoom.querySelectorAll('button:not(:disabled),a[href]')),i=f.indexOf(document.activeElement);
+    if(!f.length)return;
+    if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}
+    else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}
+  }
+});
 // Megállóra koppintva bezárjuk, és a lap a hírhez ugrik.
 box.addEventListener('click',function(e){
   var a=e.target.closest&&e.target.closest('a');if(!a)return;

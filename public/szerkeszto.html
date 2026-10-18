@@ -15,7 +15,7 @@
   <nav class="nav"><a href="/#megallok">Megállók</a><a href="/archivum.html">Archívum</a><a href="/rolunk.html">Rólunk</a><a id="navAccount" href="/belepes.html">Belépés</a></nav>
 </div></header>
 <main class="wrap page">
-  <h2>Térképszerkesztő</h2>
+  <h1>Térképszerkesztő</h1>
   <p class="notice" id="notice" hidden></p>
 
   <div class="card ed-incoming" id="incoming" hidden>
@@ -93,7 +93,7 @@
     <details class="ed-import">
       <summary>Mentés betöltése a Hírjárat-szerkesztőből</summary>
       <p class="hint">A Hírjárat-szerkesztő „Biztonsági mentés” gombjával letöltött .json fájl hónapjai piszkozatként kerülnek ide, a saját elrendezésükkel. Ami itt már megvan ugyanarra a hónapra, azt felülírja.</p>
-      <input type="file" id="importFile" accept=".json,application/json">
+      <input type="file" id="importFile" aria-label="Mentésfájl kiválasztása" accept=".json,application/json">
       <p class="hint">Ha a Hírjárat-szerkesztő „Küldés a weboldalra” gombja nem tudott új lapot nyitni, a kimásolt linket itt is beillesztheted.</p>
       <button class="btn ghost" type="button" id="pasteBtn">Link beillesztése</button>
     </details>
