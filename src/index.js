@@ -186,13 +186,73 @@ async function sendEmail(env, to, subject, text, html) {
 }
 
 const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-function mailHtml(title, lines, button) {
-  return `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#16181D">
-<p style="font-size:22px;font-weight:bold;margin:0 0 16px">Hírjárat</p>
-<p style="font-size:18px;font-weight:bold">${escHtml(title)}</p>
-${lines.map((l) => `<p>${escHtml(l)}</p>`).join('')}
-${button ? `<p><a href="${escHtml(button.url)}" style="display:inline-block;background:#16181D;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">${escHtml(button.label)}</a></p>` : ''}
-</div>`;
+// Levélsablonok. Csak táblázat és inline stílus, mert a levelezők többsége mást nem ért.
+// A Barlow betűtípus a levelezőkben nem töltődik be, ezért mindenhol van tartalék.
+const MAIL = {
+  ink: '#16181D', body: '#3A3E46', muted: '#5A5E66', rule: '#D2CDC3', ground: '#F4F1EA', yellow: '#EDB800',
+  lines: ['#E41F18', '#005CA5', '#3F9C2C', '#EDB800'],
+  disp: "'Barlow Condensed','Arial Narrow',Arial,sans-serif",
+  text: "Barlow,'Helvetica Neue',Arial,sans-serif",
+};
+const T = 'role="presentation" cellpadding="0" cellspacing="0"';
+function textOn(hex) {
+  const n = parseInt(String(hex).slice(1), 16);
+  return ((n >> 16 & 255) * 0.299 + (n >> 8 & 255) * 0.587 + (n & 255) * 0.114) / 255 > 0.6 ? MAIL.ink : '#FFFFFF';
+}
+const mailP = (t, extra = '') => `<p style="margin:0 0 14px;font:16px/1.55 ${MAIL.text};color:${MAIL.body};${extra}">${escHtml(t)}</p>`;
+const mailChip = (t) => `<span style="display:inline-block;background:${MAIL.yellow};color:${MAIL.ink};border-radius:999px;padding:5px 12px;font:700 13px/1 ${MAIL.text}">${escHtml(t)}</span>`;
+const mailButton = (b, margin) => `<table ${T} style="margin:${margin}"><tr><td style="background:${MAIL.ink};border-radius:999px"><a href="${escHtml(b.url)}" style="display:inline-block;padding:13px 24px;font:700 16px/1 ${MAIL.text};color:#FFFFFF;text-decoration:none">${escHtml(b.label)}</a></td></tr></table>`;
+
+// Közös keret: krémszínű alap, fehér kártya, felül a négy vonal színcsíkja, alul a lábléc.
+function mailFrame(label, inner, pad) {
+  const stripe = MAIL.lines.map((c) => `<td style="height:6px;background:${c};font-size:0;line-height:0">&nbsp;</td>`).join('');
+  return `<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
+<body style="margin:0;padding:0;background:${MAIL.ground}">
+<table ${T} width="100%" style="background:${MAIL.ground}"><tr><td align="center" style="padding:24px 12px">
+<table ${T} width="100%" style="max-width:520px;background:#FFFFFF;border:1px solid ${MAIL.rule};border-radius:12px;overflow:hidden">
+<tr><td><table ${T} width="100%"><tr>${stripe}</tr></table></td></tr>
+<tr><td style="padding:22px 26px 0"><table ${T} width="100%"><tr>
+<td><table ${T}><tr><td style="width:22px;height:22px;border:5px solid ${MAIL.ink};border-radius:50%;text-align:center;font:800 14px/22px ${MAIL.disp};color:${MAIL.ink}">H</td>
+<td style="padding-left:10px;font:800 24px/1 ${MAIL.disp};color:${MAIL.ink}">Hírjárat</td></tr></table></td>
+<td align="right" style="font:13px/1 ${MAIL.text};color:${MAIL.muted}">${escHtml(label)}</td></tr></table></td></tr>
+<tr><td style="padding:${pad}">${inner}</td></tr>
+<tr><td style="padding:14px 26px 20px;border-top:1px solid #ECE8E0;font:13px/1.5 ${MAIL.text};color:${MAIL.muted}">Hírjárat · a hónap hírei metrótérképen · <a href="https://hirjarat.hu" style="color:${MAIL.muted}">hirjarat.hu</a></td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+// „Vonalrajz” levél: a tartalom egy metróvonal, minden bekezdés egy megálló, a gomb a végállomás.
+function mailRoute({ code, color, title, chip, paragraphs = [], heading, items = [], after = [], button, small }) {
+  const stop = (content, big, last) => {
+    const dot = big ? 18 : 12, bw = big ? 5 : 4;
+    return `<tr><td width="34" style="vertical-align:top;border-left:6px solid ${last ? '#FFFFFF' : color};padding:0">`
+      + `<span style="display:inline-block;width:${dot}px;height:${dot}px;border:${bw}px solid ${last ? MAIL.ink : color};border-radius:50%;background:#FFFFFF;margin-left:${-(dot / 2 + bw + 3)}px;margin-top:2px"></span></td>`
+      + `<td style="padding:0 0 16px">${content}</td></tr>`;
+  };
+  let rows = stop(`<p style="margin:0 0 4px;font:700 12px/1 ${MAIL.text};letter-spacing:.16em;text-transform:uppercase;color:${MAIL.muted}">Következő megálló</p>`
+    + `<h1 style="margin:0 0 6px;font:800 32px/1.05 ${MAIL.disp};color:${MAIL.ink}">${escHtml(title)}</h1>${chip ? mailChip(chip) : ''}`, true);
+  for (const p of paragraphs) rows += stop(mailP(p, 'margin:0'));
+  if (items.length) {
+    rows += stop((heading ? `<p style="margin:4px 0 8px;font:700 13px/1 ${MAIL.text};letter-spacing:.14em;text-transform:uppercase;color:${MAIL.muted}">${escHtml(heading)}</p>` : '')
+      + `<table ${T}>${items.map((i) => `<tr><td style="vertical-align:top;padding:7px 10px 0 0"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color}"></span></td><td style="padding:0 0 8px;font:16px/1.55 ${MAIL.text};color:${MAIL.body}">${escHtml(i)}</td></tr>`).join('')}</table>`);
+  }
+  for (const p of after) rows += stop(mailP(p, 'margin:0'));
+  rows += stop(mailButton(button, '0') + (small ? mailP(small, `margin:12px 0 0;font-size:14px;color:${MAIL.muted}`) : ''), false, true);
+  return mailFrame(`${code} vonal`, `<table ${T} width="100%">${rows}</table>`, '26px 26px 4px 38px');
+}
+
+// „Menetjegy” levél a havi térképhez: vonalanként hány megálló van a hónapban.
+function mailTicket({ title, chip, paragraphs = [], lines = [], button, small }) {
+  const list = lines.length ? `<table ${T} width="100%" style="margin:4px 0 18px">${lines.map((l) => {
+    const cell = `padding:7px 0;border-bottom:1px solid #ECE8E0`;
+    return `<tr><td style="${cell}"><span style="display:inline-block;min-width:26px;text-align:center;background:${l.color};color:${textOn(l.color)};border-radius:4px;padding:3px 5px;font:800 14px/1 ${MAIL.disp}">${escHtml(l.code)}</span>`
+      + `<span style="font:600 15px/1 ${MAIL.text};color:${MAIL.ink};padding-left:8px">${escHtml(l.name)}</span></td>`
+      + `<td align="right" style="${cell};font:14px/1 ${MAIL.text};color:${MAIL.muted}">${l.count} megálló</td></tr>`;
+  }).join('')}</table>` : '';
+  const inner = (chip ? mailChip(chip) : '')
+    + `<h1 style="margin:12px 0 14px;font:800 30px/1.05 ${MAIL.disp};color:${MAIL.ink}">${escHtml(title)}</h1>`
+    + paragraphs.map((p) => mailP(p)).join('') + list + mailButton(button, '6px 0 18px')
+    + (small ? mailP(small, `font-size:14px;color:${MAIL.muted}`) : '');
+  return mailFrame('H1 · H2 · H3 · H4', inner, '22px 26px 6px');
 }
 
 // Új felhasználó vagy meglévő megkeresése. Google-nél a megerősített e-mail-cím köti össze a két belépési módot.
@@ -247,7 +307,11 @@ async function api(req, env, url) {
     try {
       await sendEmail(env, email, 'Belépés a Hírjáratra',
         `Kattints erre a linkre a belépéshez (${LOGIN_LINK_MINUTES} percig érvényes): ${link}\n\nHa nem te kérted, hagyd figyelmen kívül ezt a levelet.`,
-        mailHtml('Belépés a Hírjáratra', [`A gombra kattintva beléphetsz. A link ${LOGIN_LINK_MINUTES} percig érvényes, és csak egyszer használható.`, 'Ha nem te kérted, hagyd figyelmen kívül ezt a levelet.'], { url: link, label: 'Belépés' }));
+        mailRoute({
+          code: 'H2', color: '#005CA5', title: 'Belépés a Hírjáratra', chip: `${LOGIN_LINK_MINUTES} percig érvényes`,
+          paragraphs: [`A gombra kattintva beléphetsz. A link ${LOGIN_LINK_MINUTES} percig érvényes, és csak egyszer használható.`],
+          button: { url: link, label: 'Belépés' }, small: 'Ha nem te kérted, hagyd figyelmen kívül ezt a levelet.',
+        }));
     } catch (e) {
       console.error('login mail failed', e && e.message);
       if (env.DEV_LOGIN_LINKS === '1') return json({ ok: true, devLink: link });
@@ -568,7 +632,11 @@ async function notifyPolicyChange(env, budget) {
     try {
       await sendEmail(env, u.email, 'Változik a Hírjárat adatkezelési tájékoztatója',
         `${intro}\n\nMi változik:\n${items.map((i) => '- ' + i).join('\n')}\n\nA teljes szöveg: ${site}/adatvedelem.html\n\n${outro}`,
-        mailHtml('Változik az adatkezelési tájékoztató', [intro, ...items.map((i) => '• ' + i), outro], { url: `${site}/adatvedelem.html`, label: 'A tájékoztató elolvasása' }));
+        mailRoute({
+          code: 'H3', color: '#3F9C2C', title: 'Változik az adatkezelési tájékoztató', chip: effective ? `Hatályos: ${effective}` : '',
+          paragraphs: [intro], heading: 'Mi változik', items, after: [outro],
+          button: { url: `${site}/adatvedelem.html`, label: 'A tájékoztató elolvasása' },
+        }));
       await env.DB.prepare('INSERT OR IGNORE INTO policy_notified (user_id, version) VALUES (?, ?)').bind(u.id, version).run();
       sent++;
     } catch (e) { console.error('policy notify failed', e && e.message); break; }
@@ -609,7 +677,10 @@ async function cleanupInactive(env, budget) {
     try {
       await sendEmail(env, u.email, 'Törlődik a Hírjárat-fiókod, ha nem lépsz be',
         `${lines.join('\n\n')}\n\nBelépés: ${site}/belepes.html`,
-        mailHtml('Megtartod a fiókodat?', lines, { url: `${site}/belepes.html?vissza=%2Ffiok.html`, label: 'Belépek' }));
+        mailRoute({
+          code: 'H1', color: '#E41F18', title: 'Megtartod a fiókodat?', chip: `${WARN_DAYS} napod van belépni`,
+          paragraphs: lines, button: { url: `${site}/belepes.html?vissza=%2Ffiok.html`, label: 'Belépek' },
+        }));
       await env.DB.prepare('UPDATE users SET warned_at = ? WHERE id = ?').bind(now(), u.id).run();
       sent++;
     } catch (e) { console.error('inactive warn failed', e && e.message); break; }
@@ -648,12 +719,23 @@ async function notifyNewEdition(env, budget) {
      AND id NOT IN (SELECT user_id FROM notified WHERE edition = ?) ORDER BY created_at LIMIT ?`
   ).bind(latest, budget).all();
   const title = String(ed.title || `${ed.month} vonalai`);
+  // Vonalanként a hónap kész (nem piszkozat) megállói.
+  const live = new Set((ed.stations || []).filter((st) => !st.draft && String(st.name || '').trim()).map((st) => st.id));
+  const mapLines = (ed.lines || []).map((l) => ({
+    code: String(l.code || ''), name: String(l.name || ''),
+    color: /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : '#16181D',
+    count: (l.stops || []).filter((id) => live.has(id)).length,
+  })).filter((l) => l.count > 0);
   const site = env.SITE_URL || 'https://hirjarat.hu';
   for (const u of results) {
     try {
       await sendEmail(env, u.email, `Új Hírjárat-térkép: ${title}`,
         `Megjelent a havi térkép: ${title}\n${site}/?ho=${latest}\n\nLeiratkozás: a fiókodban kikapcsolhatod az értesítőt (${site}/fiok.html).`,
-        mailHtml(`Megjelent: ${title}`, ['Elkészült a hónap metrótérképe. Nézd meg, melyik megállónál hol tartanak a hírek.', 'Ha nem kérsz több ilyen levelet, a fiókodban kikapcsolhatod.'], { url: `${site}/?ho=${latest}`, label: 'A térkép megnyitása' }));
+        mailTicket({
+          title: `Megjelent: ${title}`, chip: 'Új járat', lines: mapLines,
+          paragraphs: ['Elkészült a hónap metrótérképe. Nézd meg, melyik megállónál hol tartanak a hírek.'],
+          button: { url: `${site}/?ho=${latest}`, label: 'A térkép megnyitása' }, small: 'Ha nem kérsz több ilyen levelet, a fiókodban kikapcsolhatod.',
+        }));
       await env.DB.prepare('INSERT OR IGNORE INTO notified (user_id, edition) VALUES (?, ?)').bind(u.id, latest).run();
     } catch (e) { console.error('notify failed', e && e.message); break; }
   }
