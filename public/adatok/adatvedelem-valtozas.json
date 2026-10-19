@@ -1,7 +1,7 @@
 {
-  "verzio": "2026-10-18-3",
-  "hatalyos": "2026. október 18.",
+  "verzio": "2026-10-19-1",
+  "hatalyos": "2026. október 19.",
   "valtozasok": [
-    "Leírtuk, hogy az adatbázisról automatikus biztonsági mentés készül: a törölt adatok ebben még legfeljebb 30 napig megmaradhatnak, utána onnan is végleg törlődnek."
+    "Mostantól süti nélkül mérjük az oldal látogatottságát (Cloudflare Web Analytics): csak összesített számokat látunk, egyes látogatókat nem követünk."
   ]
 }
