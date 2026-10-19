@@ -677,23 +677,38 @@ async function syncPolicy(env) {
   const change = await res.json();
   const version = String(change.verzio || '');
   if (!version) return null;
-  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'policy_version'").first();
+  const items = (Array.isArray(change.valtozasok) ? change.valtozasok : []).map(String);
+  const setting = (key) => env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first();
+  const row = await setting('policy_version');
   // Az első futáskor a kint lévő változatot mindenki már ismeri (a regisztrációkor ezt fogadta el).
   if (!row) {
     await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('policy_version', ?)").bind(version).run();
     return { change, version, since: null };
   }
+  const readList = async (key) => { try { return JSON.parse((await setting(key) || {}).value || '[]'); } catch { return []; } };
+  let carry = await readList('policy_carry');
   if (row.value !== version) {
+    // Ha az előző változásról még nem ment levél (nem hagyták jóvá, és azt sem mondták, hogy nem kell),
+    // a pontjai átkerülnek az újba, így az egymás utáni változásokról egyetlen levél megy ki.
+    const prevSince = await setting('policy_since');
+    const prevApproved = await setting('policy_approved');
+    carry = prevSince && !(prevApproved && prevApproved.value === row.value) ? [...carry, ...await readList('policy_items')] : [];
     // Aki ezután regisztrál, már az új szöveget látja, neki nem kell levél.
     await env.DB.batch([
       env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'policy_version'").bind(version),
       env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('policy_since', ?)").bind(String(Date.now())),
+      env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('policy_carry', ?)").bind(JSON.stringify(carry)),
       env.DB.prepare('DELETE FROM policy_notified WHERE version != ?').bind(version),
     ]);
   }
-  const since = await env.DB.prepare("SELECT value FROM settings WHERE key = 'policy_since'").first();
-  const approved = await env.DB.prepare("SELECT value FROM settings WHERE key = 'policy_approved'").first();
-  return { change, version, since: since ? Number(since.value) : null, approved: !!approved && approved.value === version };
+  // A mostani változat pontjait megjegyezzük, hogy egy következő változásnál át lehessen vinni őket.
+  if (JSON.stringify(await readList('policy_items')) !== JSON.stringify(items))
+    await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('policy_items', ?)").bind(JSON.stringify(items)).run();
+  // A levélben és a Moderálás oldalon az összegyűlt pontok látszanak.
+  const pending = [...carry, ...items].filter((t, i, a) => a.indexOf(t) === i);
+  const since = await setting('policy_since');
+  const approved = await setting('policy_approved');
+  return { change: { ...change, valtozasok: pending }, version, since: since ? Number(since.value) : null, approved: !!approved && approved.value === version };
 }
 
 // A levél szövege: amit a szerkesztő a Moderálás oldalon átírt, különben az alapszöveg.
