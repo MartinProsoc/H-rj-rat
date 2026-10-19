@@ -34,7 +34,7 @@ function render(data,id,ids){
     cards.appendChild(c);
   });
   loadSocial(id,list);
-  var handle=real(ed.handle).replace(/^@/,'');
+  var handle=(real(ed.handle)||'hirjarat.hu').replace(/^@/,'');
   if(handle&&/^[A-Za-z0-9._]+$/.test(handle)){$('follow').hidden=false;$('followLink').href='https://www.instagram.com/'+handle+'/';$('followLink').textContent='Kövess: @'+handle}
   else $('follow').hidden=true;
   $('year').textContent=ed.year||new Date().getFullYear();
