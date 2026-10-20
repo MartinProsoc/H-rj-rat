@@ -10,6 +10,10 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/api/*", "/", "/index.html"]
   },
+  // Levélküldés a Cloudflare-rel (Workers Paid csomag kell hozzá). Ha nem működik, a kód a Resendet használja.
+  "send_email": [
+    { "name": "EMAIL" }
+  ],
   "d1_databases": [
     { "binding": "DB", "database_name": "hirjarat" }
   ],

@@ -192,14 +192,46 @@ function publicUser(env, u) {
   return u ? { id: u.id, name: u.name, email: u.email, notify: !!u.notify, google: !!u.google_sub, admin: isAdmin(env, u) } : null;
 }
 
-async function sendEmail(env, to, subject, text, html, headers) {
-  if (!env.RESEND_API_KEY) throw new Error('no-mail');
+// Levélküldés: először a Cloudflare (EMAIL kötés, nincs napi korlátja, de a Workers Paid csomag kell hozzá),
+// ha az nem megy (nincs előfizetés, nincs beállítva a domain, elfogyott a keret), akkor a Resend.
+// Ha a Cloudflare egyszer hibázik, egy óráig nem próbáljuk újra, hogy ne lassítson minden levelet.
+let cfMailOffUntil = 0;
+const cloudflareMailOn = (env) => !!(env.EMAIL && now() >= cfMailOffUntil);
+
+async function sendEmail(env, to, subject, text, html, headers, { resend = true } = {}) {
+  const from = env.MAIL_FROM || 'Hírjárat <noreply@hirjarat.hu>';
+  if (cloudflareMailOn(env)) {
+    try {
+      const m = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(from);
+      await env.EMAIL.send({ from: m ? { name: m[1], email: m[2] } : from, to, subject, text, html, ...(headers ? { headers } : {}) });
+      return 'cloudflare';
+    } catch (e) {
+      console.error('cloudflare mail failed, falling back to resend', e && (e.code || e.message));
+      // A címzetthez kötött hiba (például letiltott cím) nem jelenti, hogy a Cloudflare-küldés nem működik.
+      if (!/RECIPIENT_SUPPRESSED|VALIDATION_ERROR/.test(String(e && e.code))) cfMailOffUntil = now() + 3600000;
+    }
+  }
+  if (!resend || !env.RESEND_API_KEY) throw new Error('no-mail');
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM || 'Hírjárat <noreply@hirjarat.hu>', to: [to], subject, text, html, ...(headers ? { headers } : {}) }),
+    body: JSON.stringify({ from, to: [to], subject, text, html, ...(headers ? { headers } : {}) }),
   });
   if (!res.ok) throw new Error('mail ' + res.status + ' ' + (await res.text()));
+  return 'resend';
+}
+
+// A napi levelek kerete. A Resend ingyenesen napi 100 levelet enged, ebből 80 jut az értesítőkre
+// (a többi a belépő linkeké). A Cloudflare-en nincs napi korlát, ott csak egy felső határ van (MAIL_DAILY_MAX),
+// hogy egy hiba ne küldjön ki egyszerre ezreket.
+function mailBudget(env) {
+  return { resend: Number(env.NOTIFY_DAILY_MAX || 80), total: Number(env.MAIL_DAILY_MAX || 400) };
+}
+const canSend = (env, b) => b.total > 0 && (b.resend > 0 || cloudflareMailOn(env));
+async function sendFromBudget(env, b, to, subject, text, html, headers) {
+  const via = await sendEmail(env, to, subject, text, html, headers, { resend: b.resend > 0 });
+  b.total--;
+  if (via === 'resend') b.resend--;
 }
 
 const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -762,31 +794,29 @@ function policyMailBody(env, m) {
 // A levél csak akkor megy ki, ha a szerkesztő a Moderálás oldalon jóváhagyta.
 async function notifyPolicyChange(env, budget) {
   const p = await syncPolicy(env);
-  if (!p || !p.since || !p.approved || budget <= 0) return 0;
+  if (!p || !p.since || !p.approved || !canSend(env, budget)) return;
   const { change, version } = p;
   const { results } = await env.DB.prepare(
     `SELECT id, email FROM users WHERE email IS NOT NULL AND created_at < ?
      AND id NOT IN (SELECT user_id FROM policy_notified WHERE version = ?) ORDER BY created_at LIMIT ?`
-  ).bind(p.since, version, budget).all();
+  ).bind(p.since, version, budget.total).all();
   const mail = policyMailBody(env, await policyMail(env, p));
-  let sent = 0;
   for (const u of results) {
+    if (!canSend(env, budget)) break;
     try {
-      await sendEmail(env, u.email, mail.subject, mail.text, mail.html);
+      await sendFromBudget(env, budget, u.email, mail.subject, mail.text, mail.html);
       await env.DB.prepare('INSERT OR IGNORE INTO policy_notified (user_id, version) VALUES (?, ?)').bind(u.id, version).run();
-      sent++;
     } catch (e) { console.error('policy notify failed', e && e.message); break; }
   }
-  return sent;
 }
 
-// Az ingyenes levélküldő naponta 100 levelet enged: a napi keretből előbb a tájékoztató-változás megy,
-// a maradékból az új térkép értesítője (a belépő linkeknek is marad hely).
+// A napi keretből előbb a tájékoztató-változás megy, aztán az inaktív fiókok figyelmeztetése,
+// a maradékból az új térkép értesítője.
 async function dailyMail(env) {
-  const perDay = Number(env.NOTIFY_DAILY_MAX || 80);
-  let sent = await notifyPolicyChange(env, perDay);
-  sent += await cleanupInactive(env, perDay - sent);
-  await notifyNewEdition(env, perDay - sent);
+  const budget = mailBudget(env);
+  await notifyPolicyChange(env, budget);
+  await cleanupInactive(env, budget);
+  await notifyNewEdition(env, budget);
 }
 
 // Aki INACTIVE_DAYS óta nem használta a fiókját, azt WARN_DAYS nappal előtte figyelmeztetjük, aztán töröljük.
@@ -799,29 +829,27 @@ async function cleanupInactive(env, budget) {
     `SELECT id FROM users WHERE ${active} < ? AND warned_at IS NOT NULL AND warned_at < ? LIMIT 200`
   ).bind(now() - INACTIVE_DAYS * day, now() - (WARN_DAYS - 2) * day).all();
   for (const u of gone) await deleteUser(env, u.id);
-  if (budget <= 0) return 0;
+  if (!canSend(env, budget)) return;
   const { results } = await env.DB.prepare(
     `SELECT id, email FROM users WHERE email IS NOT NULL AND warned_at IS NULL AND ${active} < ? ORDER BY ${active} LIMIT ?`
-  ).bind(now() - (INACTIVE_DAYS - WARN_DAYS) * day, budget).all();
+  ).bind(now() - (INACTIVE_DAYS - WARN_DAYS) * day, budget.total).all();
   const site = env.SITE_URL || 'https://hirjarat.hu';
   const lines = [
     `Régóta nem jártál a Hírjáraton bejelentkezve. Ha ${WARN_DAYS} napon belül nem lépsz be, a fiókodat a hozzászólásaiddal és mentéseiddel együtt töröljük.`,
     'Ha meg akarod tartani, csak lépj be (vagy nyisd meg az oldalt, ha még be vagy jelentkezve). Ha nem kell, nincs teendőd.',
   ];
-  let sent = 0;
   for (const u of results) {
+    if (!canSend(env, budget)) break;
     try {
-      await sendEmail(env, u.email, 'Törlődik a Hírjárat-fiókod, ha nem lépsz be',
+      await sendFromBudget(env, budget, u.email, 'Törlődik a Hírjárat-fiókod, ha nem lépsz be',
         `${lines.join('\n\n')}\n\nBelépés: ${site}/belepes.html`,
         mailRoute({
           code: 'H1', color: '#E41F18', title: 'Megtartod a fiókodat?', chip: `${WARN_DAYS} napod van belépni`,
           paragraphs: lines, button: { url: `${site}/belepes.html?vissza=%2Ffiok.html`, label: 'Belépek' },
         }));
       await env.DB.prepare('UPDATE users SET warned_at = ? WHERE id = ?').bind(now(), u.id).run();
-      sent++;
     } catch (e) { console.error('inactive warn failed', e && e.message); break; }
   }
-  return sent;
 }
 
 async function notifyNewEdition(env, budget) {
@@ -849,11 +877,11 @@ async function notifyNewEdition(env, budget) {
     ]);
   }
   // Aki ma nem fért bele a keretbe, a következő napokon kapja meg.
-  if (budget <= 0) return;
+  if (!canSend(env, budget)) return;
   const { results } = await env.DB.prepare(
     `SELECT id, email, unsub FROM users WHERE notify = 1 AND email IS NOT NULL
      AND id NOT IN (SELECT user_id FROM notified WHERE edition = ?) ORDER BY created_at LIMIT ?`
-  ).bind(latest, budget).all();
+  ).bind(latest, budget.total).all();
   const title = String(ed.title || `${ed.month} vonalai`);
   // Vonalanként a hónap kész (nem piszkozat) megállói.
   const live = new Set((ed.stations || []).filter((st) => !st.draft && String(st.name || '').trim()).map((st) => st.id));
@@ -864,6 +892,7 @@ async function notifyNewEdition(env, budget) {
   })).filter((l) => l.count > 0);
   const site = env.SITE_URL || 'https://hirjarat.hu';
   for (const u of results) {
+    if (!canSend(env, budget)) break;
     try {
       let unsub = u.unsub;
       if (!unsub) {
@@ -871,7 +900,7 @@ async function notifyNewEdition(env, budget) {
         await env.DB.prepare('UPDATE users SET unsub = ? WHERE id = ?').bind(unsub, u.id).run();
       }
       const page = `${site}/leiratkozas?t=${unsub}`;
-      await sendEmail(env, u.email, `Új Hírjárat-térkép: ${title}`,
+      await sendFromBudget(env, budget, u.email, `Új Hírjárat-térkép: ${title}`,
         `Megjelent a havi térkép: ${title}\n${site}/?ho=${latest}\n\nLeiratkozás egy kattintással: ${page}`,
         mailTicket({
           title: `Megjelent: ${title}`, chip: 'Új járat', lines: mapLines,
