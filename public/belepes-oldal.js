@@ -31,7 +31,6 @@ form.addEventListener('submit',function(ev){
   var btn=form.querySelector('button');btn.disabled=true;
   var email=document.getElementById('email').value.trim();
   HJ.api('/api/auth/email',{method:'POST',body:{email:email}}).then(function(d){
-    if(d.devLink){say('Fejlesztői mód: ');var a=document.createElement('a');a.href=d.devLink;a.textContent='belépő link';notice.appendChild(a);return}
     say('Elküldtük a belépő linket a(z) '+email+' címre. Nézd meg a leveleidet (a spam mappát is).');
     form.hidden=true;
   },function(e){say(e.message)}).then(function(){btn.disabled=false});

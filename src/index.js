@@ -1,5 +1,6 @@
 // Hírjárat szerver: fiókok (e-mail és Google), kommentek, mentett megállók, értesítő az új térképről.
-// A statikus oldalt a Cloudflare assets szolgálja ki; ide csak az /api/* kérések jutnak.
+// A statikus oldalt a Cloudflare assets szolgálja ki; ide az /api/* kérések és a nyitóoldal jutnak,
+// a napi levélküldést pedig a cron indítja (scheduled).
 
 import { checkComment, checkName } from './szuro.js';
 
@@ -22,7 +23,8 @@ const SCHEMA = [
     notify INTEGER NOT NULL DEFAULT 1,
     created_at INTEGER NOT NULL,
     last_seen INTEGER,
-    warned_at INTEGER)`,
+    warned_at INTEGER,
+    unsub TEXT)`,
   `CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -38,6 +40,7 @@ const SCHEMA = [
     user_id TEXT NOT NULL,
     body TEXT NOT NULL,
     hidden INTEGER NOT NULL DEFAULT 0,
+    flagged TEXT,
     created_at INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS comments_edition ON comments(edition, created_at)`,
   `CREATE TABLE IF NOT EXISTS reports (
@@ -73,20 +76,10 @@ const SCHEMA = [
     value TEXT NOT NULL)`,
 ];
 
-// Később hozzáadott oszlopok: a régi adatbázisban pótoljuk őket (ha már megvannak, a hibát elnyeljük).
-const COLUMNS = [
-  'ALTER TABLE users ADD COLUMN last_seen INTEGER',
-  'ALTER TABLE users ADD COLUMN warned_at INTEGER',
-  'ALTER TABLE comments ADD COLUMN flagged TEXT',
-  // Az értesítő leiratkozó linkjének kulcsa (belépés nélkül, egy kattintással lehet leiratkozni).
-  'ALTER TABLE users ADD COLUMN unsub TEXT',
-];
-
 let schemaReady = null;
 function ensureSchema(env) {
   if (!schemaReady) {
     schemaReady = env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)))
-      .then(() => Promise.all(COLUMNS.map((c) => env.DB.prepare(c).run().catch(() => {}))))
       .catch((e) => { schemaReady = null; throw e; });
   }
   return schemaReady;
@@ -394,16 +387,9 @@ async function api(req, env, url) {
         }));
     } catch (e) {
       console.error('login mail failed', e && e.message);
-      if (env.DEV_LOGIN_LINKS === '1') return json({ ok: true, devLink: link });
       return err(503, 'Most nem tudunk e-mailt küldeni. Próbáld újra később, vagy lépj be Google-lel.');
     }
     return json({ ok: true });
-  }
-
-  // A régi (GET-es) belépő linkek a belépés oldalra visznek, ott kell megnyomni a gombot.
-  if (path === '/api/auth/email/verify' && method === 'GET') {
-    const token = url.searchParams.get('token') || '';
-    return redirect(`/belepes.html#belepo=${encodeURIComponent(token)}`);
   }
 
   if (path === '/api/auth/email/verify' && method === 'POST') {
@@ -860,19 +846,10 @@ async function notifyNewEdition(env, budget) {
   if (!latest) return;
   const ed = data.editions[latest];
   const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'notify_edition'").first();
-  // A minta-térképről nem küldünk értesítőt, de megjegyezzük, hogy az első igazi térkép már újnak számítson.
-  if (/minta/i.test(String(ed.badge || ''))) {
-    if (!row) await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('notify_edition', 'minta')").run();
-    return;
-  }
-  // Ha a minta nélkül indulnánk, az első futáskor csak megjegyezzük a kint lévő térképet.
-  if (!row) {
-    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('notify_edition', ?)").bind(latest).run();
-    return;
-  }
-  if (row.value !== latest) {
+  // Új hónap: a korábbi hónap kiküldési listája már nem kell.
+  if (!row || row.value !== latest) {
     await env.DB.batch([
-      env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'notify_edition'").bind(latest),
+      env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('notify_edition', ?)").bind(latest),
       env.DB.prepare('DELETE FROM notified WHERE edition != ?').bind(latest),
     ]);
   }
