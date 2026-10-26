@@ -222,10 +222,10 @@ async function sendEmail(env, to, subject, text, html, headers, { resend = true 
 }
 
 // A napi levelek kerete. A Resend ingyenesen napi 100 levelet enged, ebből 80 jut az értesítőkre
-// (a többi a belépő linkeké). A Cloudflare-en nincs napi korlát, ott csak egy felső határ van (MAIL_DAILY_MAX),
-// hogy egy hiba ne küldjön ki egyszerre ezreket.
+// (a többi a belépő linkeké). A Cloudflare napi 1000 levelet enged: ebből 900 jut az értesítőkre (MAIL_DAILY_MAX),
+// 100 marad a napközbeni belépő linkekre.
 function mailBudget(env) {
-  return { resend: Number(env.NOTIFY_DAILY_MAX || 80), total: Number(env.MAIL_DAILY_MAX || 400) };
+  return { resend: Number(env.NOTIFY_DAILY_MAX || 80), total: Number(env.MAIL_DAILY_MAX || 900) };
 }
 const canSend = (env, b) => b.total > 0 && (b.resend > 0 || cloudflareMailOn(env));
 async function sendFromBudget(env, b, to, subject, text, html, headers) {
