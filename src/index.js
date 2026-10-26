@@ -244,11 +244,13 @@ const mailChip = (t, color = MAIL.yellow) => `<span style="display:inline-block;
 const mailButton = (b, margin) => `<table ${T} style="margin:${margin}"><tr><td style="background:${MAIL.blue};border-radius:999px"><a href="${escHtml(b.url)}" style="display:inline-block;padding:13px 24px;font:700 16px/1 ${MAIL.text};color:#FFFFFF;text-decoration:none">${escHtml(b.label)}</a></td></tr></table>`;
 
 // Közös keret: krémszínű alap, fehér kártya, felül a négy vonal színcsíkja, alul a lábléc.
-function mailFrame(label, inner, pad) {
+// A top a kártya fölé kerülő kis sor (például a leiratkozás linkje), hogy ne kelljen a levél aljáig görgetni.
+function mailFrame(label, inner, pad, top) {
   const stripe = MAIL.lines.map((c) => `<td style="height:6px;background:${c};font-size:0;line-height:0">&nbsp;</td>`).join('');
   return `<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
 <body style="margin:0;padding:0;background:${MAIL.ground}">
-<table ${T} width="100%" style="background:${MAIL.ground}"><tr><td align="center" style="padding:24px 12px">
+<table ${T} width="100%" style="background:${MAIL.ground}"><tr><td align="center" style="padding:${top ? '12px' : '24px'} 12px 24px">
+${top ? `<table ${T} width="100%" style="max-width:520px"><tr><td align="right" style="padding:0 4px 10px;font:13px/1.5 ${MAIL.text};color:${MAIL.muted}">${escHtml(top.text)} <a href="${escHtml(top.url)}" style="color:${MAIL.blue};text-decoration:underline">${escHtml(top.label)}</a></td></tr></table>` : ''}
 <table ${T} width="100%" style="max-width:520px;background:#FFFFFF;border:1px solid ${MAIL.rule};border-radius:12px;overflow:hidden">
 <tr><td><table ${T} width="100%"><tr>${stripe}</tr></table></td></tr>
 <tr><td style="padding:22px 26px 0"><table ${T} width="100%"><tr>
@@ -308,7 +310,7 @@ function mailRoute({ code, color, title, chip, paragraphs = [], heading, items =
 }
 
 // „Menetjegy” levél a havi térképhez: vonalanként hány megálló van a hónapban.
-function mailTicket({ title, chip, paragraphs = [], lines = [], button, small, smallLink }) {
+function mailTicket({ title, chip, paragraphs = [], lines = [], button, small, smallLink, top }) {
   const list = lines.length ? `<table ${T} width="100%" style="margin:4px 0 18px">${lines.map((l) => {
     const cell = `padding:7px 0;border-bottom:1px solid #ECE8E0`;
     return `<tr><td style="${cell}"><span style="display:inline-block;min-width:22px;text-align:center;border:2px solid ${l.color};color:${MAIL.ink};border-radius:4px;padding:2px 4px;font:800 14px/1 ${MAIL.disp}">${escHtml(l.code)}</span>`
@@ -320,7 +322,7 @@ function mailTicket({ title, chip, paragraphs = [], lines = [], button, small, s
     + paragraphs.map((p) => mailP(p)).join('') + list + mailButton(button, '6px 0 18px')
     + (small ? `<p style="margin:0 0 14px;font:14px/1.55 ${MAIL.text};color:${MAIL.muted}">${escHtml(small)}`
       + (smallLink ? ` <a href="${escHtml(smallLink.url)}" style="color:${MAIL.blue};text-decoration:underline">${escHtml(smallLink.label)}</a>` : '') + '</p>' : '');
-  return mailFrame('H1 · H2 · H3 · H4', inner, '22px 26px 6px');
+  return mailFrame('H1 · H2 · H3 · H4', inner, '22px 26px 6px', top);
 }
 
 // Új felhasználó vagy meglévő megkeresése. Google-nél a megerősített e-mail-cím köti össze a két belépési módot.
@@ -878,12 +880,13 @@ async function notifyNewEdition(env, budget) {
       }
       const page = `${site}/leiratkozas?t=${unsub}`;
       await sendFromBudget(env, budget, u.email, `Új Hírjárat-térkép: ${title}`,
-        `Megjelent a havi térkép: ${title}\n${site}/?ho=${latest}\n\nLeiratkozás egy kattintással: ${page}`,
+        `Leiratkozás egy kattintással: ${page}\n\nMegjelent a havi térkép: ${title}\n${site}/?ho=${latest}`,
         mailTicket({
           title: `Megjelent: ${title}`, chip: 'Új járat', lines: mapLines,
           paragraphs: ['Elkészült a hónap metrótérképe. Nézd meg, melyik megállónál hol tartanak a hírek.'],
           button: { url: `${site}/?ho=${latest}`, label: 'A térkép megnyitása' },
           small: 'Ha nem kérsz több ilyen levelet,', smallLink: { url: page, label: 'itt leiratkozhatsz.' },
+          top: { text: 'Nem kérsz több ilyen levelet?', label: 'Leiratkozás', url: page },
         }),
         // A levelezők (Gmail, Apple Mail) ebből rakják ki a saját „Leiratkozás” gombjukat (RFC 8058).
         { 'List-Unsubscribe': `<${site}/api/leiratkozas?t=${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
