@@ -78,7 +78,7 @@ function showPolicy(d){
   };
   if(p.approved){
     polGo.hidden=true;
-    st.textContent=p.sent>=p.recipients?'Kész: mind a '+p.recipients+' fiók megkapta a levelet.':'Jóváhagyva. Eddig '+p.sent+' / '+p.recipients+' fiók kapta meg. A levelek minden reggel 9–10 óra körül mennek ki, napi legfeljebb 80.';
+    st.textContent=p.sent>=p.recipients?'Kész: mind a '+p.recipients+' fiók megkapta a levelet.':'Jóváhagyva. Eddig '+p.sent+' / '+p.recipients+' fiók kapta meg. A levelek minden reggel 9–10 óra körül mennek ki, napi legfeljebb 900.';
   }else{
     polGo.hidden=false;
     st.textContent=p.recipients+' fiók kapja meg. Jóváhagyás után a következő reggel indul a kiküldés.';
@@ -89,4 +89,17 @@ function showPolicy(d){
   };
 }
 HJ.api('/api/admin/policy').then(showPolicy,function(){});
+
+// Tesztlevél a szerkesztő saját címére, hogy lássa, hogyan néz ki egy levél a postafiókjában.
+var tmState=document.getElementById('testmailState');
+var tmTo=document.getElementById('testmailTo');
+HJ.me().then(function(u){if(u&&u.admin){document.getElementById('testmail').hidden=false;tmTo.value=u.email||''}});
+Array.prototype.forEach.call(document.querySelectorAll('#testmail [data-kind]'),function(b){
+  b.addEventListener('click',function(){
+    b.disabled=true;tmState.textContent='Küldés…';
+    HJ.api('/api/admin/testmail',{method:'POST',body:{kind:b.dataset.kind,to:tmTo.value}}).then(function(d){
+      tmState.textContent='Elküldtük ide: '+d.to+'. Pár percen belül megjön (nézd meg a spam mappát is).';
+    },function(e){tmState.textContent=e.message}).then(function(){b.disabled=false});
+  });
+});
 })();

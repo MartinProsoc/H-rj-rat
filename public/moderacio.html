@@ -43,6 +43,20 @@
       <iframe class="mailpreview" id="policyPreview" title="A levél előnézete" sandbox="allow-same-origin"></iframe>
     </div>
   </section>
+  <section id="testmail" hidden>
+    <h2>Tesztlevél</h2>
+    <div class="card">
+      <p class="hint">Ugyanaz a levél, ami élesben kimegy, de csak erre az egy címre, „[Teszt]” jelöléssel. A benne lévő linkek nem élesek.</p>
+      <div class="mailedit"><label>Címzett<input type="email" id="testmailTo" autocomplete="email"></label></div>
+      <div class="row">
+        <button class="btn ghost" type="button" data-kind="terkep">Új havi térkép</button>
+        <button class="btn ghost" type="button" data-kind="belepes">Belépő link</button>
+        <button class="btn ghost" type="button" data-kind="adatvedelem">Adatvédelmi változás</button>
+        <button class="btn ghost" type="button" data-kind="inaktiv">Inaktív fiók</button>
+      </div>
+      <p class="hint" id="testmailState" role="status"></p>
+    </div>
+  </section>
   <h2>Hozzászólások moderálása</h2>
   <p class="hint">Elöl a szűrő által visszatartott, majd a jelentett hozzászólások, utána a legfrissebbek. A visszatartott hozzászólás addig rejtve marad, amíg meg nem engeded. Az elrejtett hozzászólás csak itt látszik.</p>
   <p class="notice" id="notice" hidden></p>

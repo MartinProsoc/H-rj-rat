@@ -378,13 +378,8 @@ async function api(req, env, url) {
     // küldi el a szervernek, és a belépéshez még egy gombnyomás kell, így a levelezők linkellenőrzője nem lépteti be magát.
     const link = `${env.SITE_URL || url.origin}/belepes.html#belepo=${token}`;
     try {
-      await sendEmail(env, email, 'Belépés a Hírjáratra',
-        `Kattints erre a linkre a belépéshez (${LOGIN_LINK_MINUTES} percig érvényes): ${link}\n\nHa nem te kérted, hagyd figyelmen kívül ezt a levelet.`,
-        mailRoute({
-          code: 'H2', color: '#005CA5', title: 'Belépés a Hírjáratra', chip: `${LOGIN_LINK_MINUTES} percig érvényes`,
-          paragraphs: [`A gombra kattintva beléphetsz. A link ${LOGIN_LINK_MINUTES} percig érvényes, és csak egyszer használható.`],
-          button: { url: link, label: 'Belépés' }, small: 'Ha nem te kérted, hagyd figyelmen kívül ezt a levelet.',
-        }));
+      const m = loginMailBody(link);
+      await sendEmail(env, email, m.subject, m.text, m.html);
     } catch (e) {
       console.error('login mail failed', e && e.message);
       return err(503, 'Most nem tudunk e-mailt küldeni. Próbáld újra később, vagy lépj be Google-lel.');
@@ -610,6 +605,23 @@ async function api(req, env, url) {
     return json({ ok: true });
   }
 
+  if (path === '/api/admin/testmail' && method === 'POST') {
+    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    const body = await readJson(req) || {};
+    // Alapból a saját címére megy, de megadhat másikat is (például egy másik postafiókot a kipróbáláshoz).
+    const to = String(body.to || user.email || '').trim().toLowerCase();
+    if (!validEmail(to)) return err(400, 'Adj meg egy érvényes e-mail-címet.');
+    if (await limited(env, 'testmail:' + user.id, 20, 60 * 60000)) return err(429, 'Túl sok tesztlevél. Várj egy kicsit.');
+    try {
+      const problem = await testMail(env, user, String(body.kind || ''), to);
+      if (problem) return err(400, problem);
+    } catch (e) {
+      console.error('test mail failed', e && e.message);
+      return err(503, 'Most nem sikerült elküldeni. Próbáld újra később.');
+    }
+    return json({ ok: true, to });
+  }
+
   if (path === '/api/admin/policy' && (method === 'GET' || method === 'POST')) {
     if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
     const p = await syncPolicy(env);
@@ -819,23 +831,93 @@ async function cleanupInactive(env, budget) {
   const { results } = await env.DB.prepare(
     `SELECT id, email FROM users WHERE email IS NOT NULL AND warned_at IS NULL AND ${active} < ? ORDER BY ${active} LIMIT ?`
   ).bind(now() - (INACTIVE_DAYS - WARN_DAYS) * day, budget.total).all();
+  const m = inactiveMailBody(env);
+  for (const u of results) {
+    if (!canSend(env, budget)) break;
+    try {
+      await sendFromBudget(env, budget, u.email, m.subject, m.text, m.html);
+      await env.DB.prepare('UPDATE users SET warned_at = ? WHERE id = ?').bind(now(), u.id).run();
+    } catch (e) { console.error('inactive warn failed', e && e.message); break; }
+  }
+}
+
+function loginMailBody(link) {
+  return {
+    subject: 'Belépés a Hírjáratra',
+    text: `Kattints erre a linkre a belépéshez (${LOGIN_LINK_MINUTES} percig érvényes): ${link}\n\nHa nem te kérted, hagyd figyelmen kívül ezt a levelet.`,
+    html: mailRoute({
+      code: 'H2', color: '#005CA5', title: 'Belépés a Hírjáratra', chip: `${LOGIN_LINK_MINUTES} percig érvényes`,
+      paragraphs: [`A gombra kattintva beléphetsz. A link ${LOGIN_LINK_MINUTES} percig érvényes, és csak egyszer használható.`],
+      button: { url: link, label: 'Belépés' }, small: 'Ha nem te kérted, hagyd figyelmen kívül ezt a levelet.',
+    }),
+  };
+}
+
+function inactiveMailBody(env) {
   const site = env.SITE_URL || 'https://hirjarat.hu';
   const lines = [
     `Régóta nem jártál a Hírjáraton bejelentkezve. Ha ${WARN_DAYS} napon belül nem lépsz be, a fiókodat a hozzászólásaiddal és mentéseiddel együtt töröljük.`,
     'Ha meg akarod tartani, csak lépj be (vagy nyisd meg az oldalt, ha még be vagy jelentkezve). Ha nem kell, nincs teendőd.',
   ];
-  for (const u of results) {
-    if (!canSend(env, budget)) break;
-    try {
-      await sendFromBudget(env, budget, u.email, 'Törlődik a Hírjárat-fiókod, ha nem lépsz be',
-        `${lines.join('\n\n')}\n\nBelépés: ${site}/belepes.html`,
-        mailRoute({
-          code: 'H1', color: '#E41F18', title: 'Megtartod a fiókodat?', chip: `${WARN_DAYS} napod van belépni`,
-          paragraphs: lines, button: { url: `${site}/belepes.html?vissza=%2Ffiok.html`, label: 'Belépek' },
-        }));
-      await env.DB.prepare('UPDATE users SET warned_at = ? WHERE id = ?').bind(now(), u.id).run();
-    } catch (e) { console.error('inactive warn failed', e && e.message); break; }
-  }
+  return {
+    subject: 'Törlődik a Hírjárat-fiókod, ha nem lépsz be',
+    text: `${lines.join('\n\n')}\n\nBelépés: ${site}/belepes.html`,
+    html: mailRoute({
+      code: 'H1', color: '#E41F18', title: 'Megtartod a fiókodat?', chip: `${WARN_DAYS} napod van belépni`,
+      paragraphs: lines, button: { url: `${site}/belepes.html?vissza=%2Ffiok.html`, label: 'Belépek' },
+    }),
+  };
+}
+
+function editionMailBody(env, ed, id, unsub) {
+  const site = env.SITE_URL || 'https://hirjarat.hu';
+  const title = String(ed.title || `${ed.month} vonalai`);
+  // Vonalanként a hónap kész (nem piszkozat) megállói.
+  const live = new Set((ed.stations || []).filter((st) => !st.draft && String(st.name || '').trim()).map((st) => st.id));
+  const mapLines = (ed.lines || []).map((l) => ({
+    code: String(l.code || ''), name: String(l.name || ''),
+    color: /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : '#16181D',
+    count: (l.stops || []).filter((sid) => live.has(sid)).length,
+  })).filter((l) => l.count > 0);
+  const page = `${site}/leiratkozas?t=${unsub}`;
+  return {
+    subject: `Új Hírjárat-térkép: ${title}`,
+    text: `Megjelent a havi térkép: ${title}\n${site}/?ho=${id}\n\nLeiratkozás egy kattintással: ${page}`,
+    html: mailTicket({
+      title: `Megjelent: ${title}`, chip: 'Új járat', lines: mapLines,
+      paragraphs: ['Elkészült a hónap metrótérképe. Nézd meg, melyik megállónál hol tartanak a hírek.'],
+      button: { url: `${site}/?ho=${id}`, label: 'A térkép megnyitása' },
+      small: 'Ha nem kérsz több ilyen levelet,', smallLink: { url: page, label: 'itt leiratkozhatsz.' },
+    }),
+    // A levelezők (Gmail, Apple Mail) ebből rakják ki a saját „Leiratkozás” gombjukat (RFC 8058).
+    headers: { 'List-Unsubscribe': `<${site}/api/leiratkozas?t=${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+  };
+}
+
+// A szerkesztő tesztlevelei: ugyanaz a levél, ami élesben kimegy, de csak egy általa megadott címre, és a linkek nem élesek.
+// Ha még nincs közzétett hónap, a térképes levél egy kitalált hónappal megy.
+async function testMail(env, user, kind, to) {
+  const site = env.SITE_URL || 'https://hirjarat.hu';
+  let m;
+  if (kind === 'belepes') m = loginMailBody(`${site}/belepes.html#belepo=teszt`);
+  else if (kind === 'inaktiv') m = inactiveMailBody(env);
+  else if (kind === 'terkep') {
+    const data = await loadMaps(env, false);
+    const ids = Object.keys(data.editions || {}).sort();
+    const id = ids[ids.length - 1];
+    const ed = id ? data.editions[id] : {
+      month: 'Teszt hónap',
+      lines: MAIL.lines.map((color, i) => ({ code: `H${i + 1}`, name: ['Politika', 'Gazdaság', 'Tudomány', 'Kultúra'][i], color, stops: [`s${i}`] })),
+      stations: MAIL.lines.map((c, i) => ({ id: `s${i}`, name: 'Teszt megálló' })),
+    };
+    m = editionMailBody(env, ed, id || 'teszt', user.unsub || 'teszt');
+  } else if (kind === 'adatvedelem') {
+    const p = await syncPolicy(env);
+    if (!p) return 'Nincs adatvédelmi változás, amiről levelet lehetne küldeni.';
+    m = policyMailBody(env, await policyMail(env, p));
+  } else return 'Ismeretlen levéltípus.';
+  await sendEmail(env, to, `[Teszt] ${m.subject}`, m.text, m.html, m.headers);
+  return null;
 }
 
 async function notifyNewEdition(env, budget) {
@@ -859,15 +941,6 @@ async function notifyNewEdition(env, budget) {
     `SELECT id, email, unsub FROM users WHERE notify = 1 AND email IS NOT NULL
      AND id NOT IN (SELECT user_id FROM notified WHERE edition = ?) ORDER BY created_at LIMIT ?`
   ).bind(latest, budget.total).all();
-  const title = String(ed.title || `${ed.month} vonalai`);
-  // Vonalanként a hónap kész (nem piszkozat) megállói.
-  const live = new Set((ed.stations || []).filter((st) => !st.draft && String(st.name || '').trim()).map((st) => st.id));
-  const mapLines = (ed.lines || []).map((l) => ({
-    code: String(l.code || ''), name: String(l.name || ''),
-    color: /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : '#16181D',
-    count: (l.stops || []).filter((id) => live.has(id)).length,
-  })).filter((l) => l.count > 0);
-  const site = env.SITE_URL || 'https://hirjarat.hu';
   for (const u of results) {
     if (!canSend(env, budget)) break;
     try {
@@ -876,17 +949,8 @@ async function notifyNewEdition(env, budget) {
         unsub = randomToken();
         await env.DB.prepare('UPDATE users SET unsub = ? WHERE id = ?').bind(unsub, u.id).run();
       }
-      const page = `${site}/leiratkozas?t=${unsub}`;
-      await sendFromBudget(env, budget, u.email, `Új Hírjárat-térkép: ${title}`,
-        `Megjelent a havi térkép: ${title}\n${site}/?ho=${latest}\n\nLeiratkozás egy kattintással: ${page}`,
-        mailTicket({
-          title: `Megjelent: ${title}`, chip: 'Új járat', lines: mapLines,
-          paragraphs: ['Elkészült a hónap metrótérképe. Nézd meg, melyik megállónál hol tartanak a hírek.'],
-          button: { url: `${site}/?ho=${latest}`, label: 'A térkép megnyitása' },
-          small: 'Ha nem kérsz több ilyen levelet,', smallLink: { url: page, label: 'itt leiratkozhatsz.' },
-        }),
-        // A levelezők (Gmail, Apple Mail) ebből rakják ki a saját „Leiratkozás” gombjukat (RFC 8058).
-        { 'List-Unsubscribe': `<${site}/api/leiratkozas?t=${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
+      const m = editionMailBody(env, ed, latest, unsub);
+      await sendFromBudget(env, budget, u.email, m.subject, m.text, m.html, m.headers);
       await env.DB.prepare('INSERT OR IGNORE INTO notified (user_id, edition) VALUES (?, ?)').bind(u.id, latest).run();
     } catch (e) { console.error('notify failed', e && e.message); break; }
   }
