@@ -7,6 +7,37 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
+<style>
+/* Mini animáció: a szerelvény elindul, a vonal vége előtt megtorpan (nincs tovább sín), majd visszatolat. */
+.ures{width:100%;max-width:640px;height:auto;margin:8px 0 20px;overflow:visible}
+.ures .sin{stroke:#E41F18;stroke-width:8;stroke-linecap:round}
+.ures .hiany{stroke:var(--rule);stroke-width:8;stroke-linecap:round;stroke-dasharray:2 14}
+.ures .allomas{fill:#E41F18}
+.ures .kozep{fill:#fff}
+.ures .ismeretlen{fill:none;stroke:var(--muted);stroke-width:4;stroke-dasharray:6 6}
+.ures text{font:700 20px var(--display);fill:var(--muted)}
+.ures .kerdo{font:800 22px var(--display);fill:var(--muted)}
+.ures .vonat{animation:jarat 6s cubic-bezier(.45,0,.3,1) infinite}
+.ures .vonat-test{animation:fekez 6s infinite;transform-origin:60px 0;transform-box:fill-box}
+.ures .fenyszoro{fill:var(--yellow);animation:villog 6s infinite}
+@keyframes jarat{
+  0%,8%{transform:translateX(0)}
+  40%{transform:translateX(300px)}
+  44%{transform:translateX(312px)}
+  48%,62%{transform:translateX(300px)}
+  92%,100%{transform:translateX(0)}
+}
+@keyframes fekez{
+  0%,38%,50%,100%{transform:skewX(0)}
+  42%{transform:skewX(-8deg)}
+  46%{transform:skewX(4deg)}
+}
+@keyframes villog{0%,46%,64%,100%{opacity:1}50%,54%,58%{opacity:.15}52%,56%,60%{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .ures .vonat,.ures .vonat-test,.ures .fenyszoro{animation:none}
+  .ures .vonat{transform:translateX(300px)}
+}
+</style>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -14,6 +45,30 @@
 </div></header>
 <main class="wrap page">
   <h1>Ezen a vonalon nincs ilyen megálló</h1>
+  <svg class="ures" viewBox="0 0 640 160" role="img" aria-label="Egy kis metró a vonal végén megtorpan, mert a keresett megálló hiányzik, majd visszafordul.">
+    <line class="sin" x1="40" y1="100" x2="440" y2="100"/>
+    <line class="hiany" x1="460" y1="100" x2="580" y2="100"/>
+    <circle class="allomas" cx="60" cy="100" r="14"/><circle class="kozep" cx="60" cy="100" r="6"/>
+    <circle class="allomas" cx="250" cy="100" r="14"/><circle class="kozep" cx="250" cy="100" r="6"/>
+    <circle class="allomas" cx="440" cy="100" r="14"/><circle class="kozep" cx="440" cy="100" r="6"/>
+    <circle class="ismeretlen" cx="600" cy="100" r="16"/>
+    <text x="60" y="142" text-anchor="middle">Kezdőlap</text>
+    <text x="250" y="142" text-anchor="middle">Archívum</text>
+    <text x="440" y="142" text-anchor="middle">Rólunk</text>
+    <text class="kerdo" x="600" y="108" text-anchor="middle">?</text>
+    <text x="600" y="142" text-anchor="middle">404</text>
+    <g class="vonat">
+      <g transform="translate(0 6)"><g class="vonat-test">
+        <rect x="20" y="58" width="104" height="30" rx="10" fill="#E41F18"/>
+        <rect x="30" y="64" width="16" height="11" rx="3" fill="#fff"/>
+        <rect x="52" y="64" width="16" height="11" rx="3" fill="#fff"/>
+        <rect x="74" y="64" width="16" height="11" rx="3" fill="#fff"/>
+        <path d="M100 64h12a6 6 0 0 1 6 6v5h-18z" fill="#fff"/>
+        <circle class="fenyszoro" cx="119" cy="81" r="3"/>
+        <rect x="20" y="84" width="104" height="4" fill="#16181D" opacity=".25"/>
+      </g></g>
+    </g>
+  </svg>
   <p>A keresett oldal nem létezik. <a href="/">Vissza a havi térképhez</a></p>
 </main>
 </body>
