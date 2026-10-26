@@ -1,6 +1,6 @@
 # Hírjárat weboldal
 
-Oldal a hirjarat.hu-ra. A nyitóoldal a hónap metrótérképe, alatta a megállók (hírek) forrással. Az olvasók fiókot nyithatnak (e-mail vagy Google), hozzászólhatnak a megállókhoz, elmenthetik őket, és kérhetnek értesítőt az új térképről. Minden ingyenes szolgáltatáson fut (Cloudflare, Resend).
+Oldal a hirjarat.hu-ra. A nyitóoldal a hónap metrótérképe, alatta a megállók (hírek) forrással. Az olvasók fiókot nyithatnak (e-mail vagy Google), hozzászólhatnak a megállókhoz, elmenthetik őket, és kérhetnek értesítőt az új térképről. Cloudflare-en fut (Workers, D1 adatbázis, levélküldés); a Resend tartalék levélküldő.
 
 ## Fájlok
 
@@ -8,14 +8,19 @@ Oldal a hirjarat.hu-ra. A nyitóoldal a hónap metrótérképe, alatta a megáll
 |---|---|
 | `public/index.html` | Nyitóoldal: térkép, jelmagyarázat, megállók, Instagram-gomb |
 | `public/terkep-rajz.js`, `public/szerkeszto.html` (+ `szerkeszto-oldal.js`) | A térkép rajzolása; a térképszerkesztő |
-| `public/terkep.js` | Kirajzolja a térképet a `public/adatok/terkep.json`-ból, a megállók alá a Mentés gombot és a hozzászólásokat |
+| `public/terkep.js`, `terkep-nagyito.js` | Kirajzolja a hónap térképét (a szerkesztőből, tartaléknak a `public/adatok/terkep.json`-ból), a megállók alá a Mentés gombot és a hozzászólásokat; a teljes képernyős nagyító |
 | `public/belepes.html`, `fiok.html`, `moderacio.html` (+ `*-oldal.js`, `fiok.js`) | Belépés, Fiókom, hozzászólások moderálása |
-| `src/index.js` | A szerver (Cloudflare Worker): belépés, hozzászólások, mentések, értesítő. Az adatbázis (D1) tábláit magától létrehozza. |
-| `public/adatvedelem.html` | Adatkezelési tájékoztató |
+| `src/index.js` | A szerver (Cloudflare Worker): belépés, hozzászólások, mentések, levelek, a nyitóoldal kezdő adatai és megosztási előnézete. Az adatbázis (D1) tábláit magától létrehozza. |
+| `src/szuro.js` | Hozzászólás- és névszűrő (lásd lent) |
+| `public/adatvedelem.html`, `adatok/adatvedelem-valtozas.json` | Adatkezelési tájékoztató, és mi változott benne legutóbb (ebből megy a levél) |
+| `public/feltetelek.html` | Felhasználási feltételek |
+| `public/leiratkozas.html` (+ `leiratkozas.js`) | Leiratkozás az értesítőről egy kattintással, belépés nélkül |
 | `public/archivum.html` | Az összes közzétett hónap listája, kereséssel a hírek között (a törölt hónapok nem látszanak). |
 | `public/adatok/terkep.json` | Tartalék tartalom, ha a szerver nem válaszol. Most üres, a hónapok a szerkesztőből jönnek. |
 | `public/rolunk.html` | Rólunk, hozzászólási szabályok, kapcsolat |
-| `public/style.css`, `favicon.svg`, `404.html`, `_headers` | Megjelenés, ikon, hibaoldal, Cloudflare-beállítás |
+| `public/style.css`, `fonts.css` + `fonts/` | Megjelenés, saját tárhelyről betöltött Barlow betűk |
+| `public/favicon.svg`, `apple-touch-icon.png`, `og.png` | Ikonok, megosztási kép |
+| `public/404.html`, `_headers`, `robots.txt`, `sitemap.xml`, `llms.txt` | Hibaoldal, biztonsági fejlécek, keresőknek szóló fájlok |
 
 ## Közzététel
 
@@ -49,9 +54,9 @@ A fiókokhoz ezeket kell egyszer beállítani a Cloudflare-en, a `hirjarat` Work
 
 Az adatbázist (D1, `hirjarat`) a Cloudflare az első deploykor magától létrehozza. Ha a build mégis D1-hibával áll meg: Storage & Databases → D1 → Create, név `hirjarat`, majd a kapott `database_id`-t írd be a `wrangler.jsonc`-be.
 
-Az értesítő minden nap 8:00-kor (UTC) megnézi, van-e új hónap a `terkep.json`-ban, és ha igen, naponta legfeljebb 80 feliratkozónak küld levelet (a többieknek a következő napokon megy). A mintáról nem küld. A napi adag a `NOTIFY_DAILY_MAX` változóval állítható.
+**Levelek.** A leveleket a Cloudflare küldi (`EMAIL` kötés a `wrangler.jsonc`-ben; Workers Paid csomag és a Compute → Email Service → Email Sending alatt beállított `hirjarat.hu` kell hozzá). Ha az nem megy, a Resend küldi őket. Minden nap 8:00-kor (UTC) indul a napi kör: előbb a jóváhagyott adatvédelmi levél, aztán az inaktív fiókok figyelmeztetése, végül az értesítő a legújabb közzétett hónapról. Naponta legfeljebb 900 levél megy (`MAIL_DAILY_MAX`, a Cloudflare napi 1000-es keretéből 100 marad a belépő linkekre), ebből Resenden legfeljebb 80 (`NOTIFY_DAILY_MAX`). Aki aznap nem fért bele, másnap kapja meg.
 
-Helyi kipróbálás: `npx wrangler dev --var DEV_LOGIN_LINKS:1 --var ADMIN_EMAILS:te@pelda.hu`. Ha nincs Resend-kulcs, a belépő link a belépés oldalon jelenik meg.
+Helyi kipróbálás: `npx wrangler dev --var ADMIN_EMAILS:te@pelda.hu`. A levelek ilyenkor nem mennek ki, hanem a `.wrangler/tmp/email/` mappába íródnak, onnan kimásolható a belépő link.
 
 ## Hozzászólás-szűrő
 
@@ -64,7 +69,7 @@ A `src/szuro.js` figyeli a durva és gyűlöletkeltő szavakat (magyarul és ang
 
 3. Élesítés után a Moderálás oldal tetején megjelenik a változás és a címzettek száma. A **Jóváhagyom, mehet a levél** gombbal indítod a kiküldést.
 
-A jóváhagyás utáni reggel 8-kor (UTC) az oldal minden fióknak levelet küld a változásról, a napi keretből (lásd fent), a tájékoztató linkjével. Akik a változás után regisztráltak, nem kapnak levelet. Ha a változás új adatkezelési célt vagy új adatfeldolgozót hoz, érdemes legalább pár nappal a hatálybalépés előtt kiküldeni.
+A jóváhagyás utáni reggel 8-kor (UTC) az oldal minden fióknak levelet küld a változásról, a napi keretből (lásd fent), a tájékoztató linkjével. Ha egymás után több változás is jóváhagyás nélkül maradt, egy levélben mennek ki. A „Nem kell levél” gomb levél nélkül lezárja a változást (például elírás javításakor). Akik a változás után regisztráltak, nem kapnak levelet. Ha a változás új adatkezelési célt vagy új adatfeldolgozót hoz, érdemes legalább pár nappal a hatálybalépés előtt kiküldeni.
 
 ## Teendők
 
