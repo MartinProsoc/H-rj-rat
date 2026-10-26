@@ -5,10 +5,10 @@
 ## Fő oldalak
 
 - [A havi térkép](https://hirjarat.hu/): a legfrissebb hónap térképe és hírei; korábbi hónap: https://hirjarat.hu/?ho=ÉÉÉÉ-HH
-- [Archívum](https://hirjarat.hu/archivum.html): az összes közzétett hónap, kereséssel
-- [Rólunk](https://hirjarat.hu/rolunk.html): mi a Hírjárat, hogyan válogatunk, kapcsolat
-- [Felhasználási feltételek](https://hirjarat.hu/feltetelek.html): a tartalom felhasználása forrásmegjelöléssel
-- [Adatkezelési tájékoztató](https://hirjarat.hu/adatvedelem.html)
+- [Archívum](https://hirjarat.hu/archivum): az összes közzétett hónap, kereséssel
+- [Rólunk](https://hirjarat.hu/rolunk): mi a Hírjárat, hogyan válogatunk, kapcsolat
+- [Felhasználási feltételek](https://hirjarat.hu/feltetelek): a tartalom felhasználása forrásmegjelöléssel
+- [Adatkezelési tájékoztató](https://hirjarat.hu/adatvedelem)
 
 ## Adatok
 
