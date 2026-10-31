@@ -1034,6 +1034,7 @@ export default {
         headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
       });
       try {
+        await ensureSchema(env);
         const user = await currentUser(req, env);
         if (!user) return redirect(`/belepes.html?vissza=${encodeURIComponent(url.pathname + url.search)}`);
         if (!isAdmin(env, user)) {
