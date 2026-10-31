@@ -1028,6 +1028,25 @@ export default {
       try { return await api(req, env, url); }
       catch (e) { console.error(e && e.stack || e); return err(500, 'Valami hiba történt. Próbáld újra.'); }
     }
+    if (url.pathname === '/szerkeszto.html' || url.pathname === '/kiadas.html') {
+      if (!env.DB) return new Response('A szerkesztő adatbázisa még nincs beállítva.', {
+        status: 503,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+      });
+      try {
+        const user = await currentUser(req, env);
+        if (!user) return redirect(`/belepes.html?vissza=${encodeURIComponent(url.pathname + url.search)}`);
+        if (!isAdmin(env, user)) {
+          return new Response('A szerkesztő csak admin fiókkal érhető el.', {
+            status: 403,
+            headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+          });
+        }
+      } catch (e) {
+        console.error('editor access check failed', e && e.message);
+        return err(500, 'Nem sikerült ellenőrizni a szerkesztői jogosultságot.');
+      }
+    }
     if (url.pathname === '/' || url.pathname === '/index.html') {
       try { return await homePage(req, env, url); }
       catch (e) { console.error('home preview failed', e && e.message); }

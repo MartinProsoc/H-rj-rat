@@ -7,7 +7,9 @@ Oldal a hirjarat.hu-ra. A nyitóoldal a hónap metrótérképe, alatta a megáll
 | Fájl | Mire való |
 |---|---|
 | `public/index.html` | Nyitóoldal: térkép, jelmagyarázat, megállók, Instagram-gomb |
-| `public/terkep-rajz.js`, `public/szerkeszto.html` (+ `szerkeszto-oldal.js`) | A térkép rajzolása; a térképszerkesztő |
+| `public/terkep-rajz.js`, `public/szerkeszto.html` (+ `szerkeszto.js`) | A Hírjárat-szerkesztő; admin fiókkal érhető el |
+| `public/kiadas.html` (+ `szerkeszto-oldal.js`) | A weboldali térképkiadás és megállókezelés; admin fiókkal érhető el |
+| `public/atvetel.html` (+ `szerkeszto-atvetel.js`) | Térkép átvétele a Hírjárat-szerkesztőből, belépés előtti továbbítással |
 | `public/terkep.js`, `terkep-nagyito.js` | Kirajzolja a hónap térképét (a szerkesztőből, tartaléknak a `public/adatok/terkep.json`-ból), a megállók alá a Mentés gombot és a hozzászólásokat; a teljes képernyős nagyító |
 | `public/belepes.html`, `fiok.html`, `moderacio.html` (+ `*-oldal.js`, `fiok.js`) | Belépés, Fiókom, hozzászólások moderálása |
 | `src/index.js` | A szerver (Cloudflare Worker): belépés, hozzászólások, mentések, levelek, a nyitóoldal kezdő adatai és megosztási előnézete. Az adatbázis (D1) tábláit magától létrehozza. |
@@ -30,13 +32,13 @@ Első beállítás a Cloudflare-en: Create an app → Continue with GitHub → e
 
 ## Havi frissítés
 
-A legegyszerűbb a **Térképszerkesztő** a weboldalon (`/szerkeszto.html`, a Fiókom oldalról is elérhető; csak az `ADMIN_EMAILS`-ben szereplő címekkel):
+A legegyszerűbb a **weboldali térképkiadás** (`/kiadas.html`, csak az `ADMIN_EMAILS`-ben szereplő fiókokkal):
 
 1. **+ Új hónap**: év és hónap, a négy vonal (Politika, Gazdaság, Tudomány, Kultúra) magától létrejön.
 2. **+ Új megálló**: nap, rövid név, vonal (kettő = átszállás), 1–2 mondat, forrás. A térképet az oldal magától rendezi el (a vonalak oszlopok, a megállók időrendben).
 3. **Közzététel**: ettől látszik az oldalon. Ha ez a legújabb hónap, másnap reggel értesítőt kapnak a feliratkozók. A **Visszavonás** elrejti.
 
-**Egy gombbal a claude.ai-os Hírjárat-szerkesztőből:** ott a Közzététel fülön (vagy a „Kiadás és mentések” résznél) a **Küldés a weboldalra** gomb megnyitja ezt az oldalt, a hónap térképével a linkben (`#kuldes=…`, tömörítve, képek nélkül). Az oldal tetején megjelenik, mi érkezett, és a **Közzététel** gombbal élesíted (vagy piszkozatként mented). Ha a böngésző nem nyit új lapot, a szerkesztőből kimásolt link a „Link beillesztése” gombbal is megadható. Belépés nélkül az oldal megjegyzi a küldött hónapot, és belépés után felajánlja.
+**Egy gombbal a Hírjárat-szerkesztőből:** a **Küldés a weboldalra** gomb a hónap vonalait és megállóit tömörített, képeket nem tartalmazó linkkel viszi át. Az átvételi oldal megjegyzi a térképet belépés előtt is, majd a `/kiadas.html` felületen mutatja a hónapot és a megállókat. Ellenőrzés után a **Közzététel** gombbal élesítheted, vagy piszkozatként mentheted. Ha a böngésző nem nyit új lapot, a szerkesztőből kimásolt link a „Link beillesztése” gombbal adható meg.
 
 A Hírjárat-szerkesztő „Biztonsági mentés” fájlja is betölthető ugyanott (a „Mentés betöltése” résznél); ilyenkor a saját elrendezése megmarad, amíg nem módosítasz rajta megállót.
 
