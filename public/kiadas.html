@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Térképszerkesztő · Hírjárat</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="roundel" aria-hidden="true">H</span><b>Hírjárat</b></a>
+  <nav class="nav"><a href="/#megallok">Megállók</a><a href="/rolunk.html">Rólunk</a><a id="navAccount" href="/belepes.html">Belépés</a></nav>
+</div></header>
+<main class="wrap page">
+  <h2>Térképszerkesztő</h2>
+  <p class="notice" id="notice" hidden></p>
+
+  <div class="card ed-incoming" id="incoming" hidden>
+    <h3>Megérkezett a Hírjárat-szerkesztőből</h3>
+    <p id="inText"></p>
+    <ul class="ed-list" id="inList"></ul>
+    <div class="row">
+      <button class="btn" type="button" id="inPub">Közzététel</button>
+      <button class="btn ghost" type="button" id="inDraft">Mentés piszkozatként</button>
+      <button class="btn ghost" type="button" id="inCancel">Mégse</button>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="row ed-pick">
+      <label for="edSel" class="sr">Hónap</label>
+      <select id="edSel"></select>
+      <button class="btn ghost" type="button" id="newBtn">+ Új hónap</button>
+    </div>
+
+    <form id="newForm" class="card stack" hidden>
+      <h3>Új hónap</h3>
+      <div class="row">
+        <label>Év <input id="newYear" type="number" min="2020" max="2100" required></label>
+        <label>Hónap <select id="newMonth"></select></label>
+      </div>
+      <div class="row"><button class="btn" type="submit">Létrehozás</button><button class="btn ghost" type="button" id="newCancel">Mégse</button></div>
+    </form>
+
+    <section id="edit" hidden>
+      <div class="card ed-status">
+        <p id="stState"></p>
+        <div class="row">
+          <button class="btn" type="button" id="pubBtn"></button>
+          <a class="btn ghost" id="viewLink" href="/">Megnézem az oldalon</a>
+          <button class="btn danger" type="button" id="delEdBtn">Hónap törlése</button>
+        </div>
+        <p class="hint" id="saveState"></p>
+      </div>
+
+      <div class="stack">
+        <label for="fTitle">Cím</label><input id="fTitle" maxlength="60">
+        <label for="fSub">Alcím</label><input id="fSub" maxlength="140" placeholder="A témák a vonalak, a hírek a megállók.">
+        <label for="fBadge">Címke a cím alatt (nem kötelező)</label><input id="fBadge" maxlength="40">
+      </div>
+
+      <div class="map" id="map"></div>
+      <ul class="legend" id="legend"></ul>
+      <p class="hint" id="layoutHint"></p>
+
+      <div class="row ed-head">
+        <h3 id="stCount">Megállók</h3>
+        <button class="btn" type="button" id="addBtn">+ Új megálló</button>
+      </div>
+
+      <form id="stForm" class="card stack" hidden>
+        <h3 id="stFormTitle">Új megálló</h3>
+        <div class="row">
+          <label>Nap <input id="sDay" type="number" min="1" max="31" required></label>
+          <span class="hint" id="sDayHint"></span>
+        </div>
+        <label for="sName">Megálló neve (rövid, pl. „Klímacsúcs”)</label><input id="sName" maxlength="40" required>
+        <fieldset class="lines-pick"><legend>Vonal (ha kettőt jelölsz, átszállás lesz)</legend><div id="sLines" class="row"></div></fieldset>
+        <label for="sSum">Mi történt (1–2 mondat)</label><textarea id="sSum" rows="3" maxlength="400"></textarea>
+        <label for="sSrc">Forrás (pl. Telex, Reuters)</label><input id="sSrc" maxlength="120">
+        <label class="check"><input type="checkbox" id="sBreak"> Rendkívüli (még alakuló hír)</label>
+        <label class="check"><input type="checkbox" id="sDraft"> Piszkozat (még ne látsszon az oldalon)</label>
+        <div class="row"><button class="btn" type="submit">Mentés</button><button class="btn ghost" type="button" id="stCancel">Mégse</button></div>
+      </form>
+
+      <ul class="ed-list" id="stList"></ul>
+    </section>
+
+    <details class="ed-import">
+      <summary>Mentés betöltése a Hírjárat-szerkesztőből</summary>
+      <p class="hint">A Hírjárat-szerkesztő „Biztonsági mentés” gombjával letöltött .json fájl hónapjai piszkozatként kerülnek ide, a saját elrendezésükkel. Ami itt már megvan ugyanarra a hónapra, azt felülírja.</p>
+      <input type="file" id="importFile" accept=".json,application/json">
+      <p class="hint">Ha a Hírjárat-szerkesztő „Küldés a weboldalra” gombja nem tudott új lapot nyitni, a kimásolt linket itt is beillesztheted.</p>
+      <button class="btn ghost" type="button" id="pasteBtn">Link beillesztése</button>
+    </details>
+  </div>
+</main>
+<footer class="foot"><div class="wrap">
+  <span>© 2026 Hírjárat</span>
+  <span><a href="/fiok.html">Fiókom</a> · <a href="/moderacio.html">Moderálás</a></span>
+</div></footer>
+<script src="/fiok.js"></script>
+<script src="/terkep-rajz.js"></script>
+<script src="/szerkeszto-oldal.js"></script>
+</body>
+</html>

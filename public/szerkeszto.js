@@ -1563,7 +1563,7 @@ toast(n+' hónap betöltve.');
 
 // Küldés a weboldalra: a hónap térképét (képek nélkül) tömörítve egy hirjarat.hu-linkbe teszi,
 // a weboldal szerkesztője onnan veszi át, és ott egy gombbal közzéteheted.
-const SITE_EDITOR='https://hirjarat.hu/szerkeszto.html';
+const SITE_EDITOR='https://hirjarat.hu/atvetel.html';
 async function siteLink(ed){
 const e=clone(ed);
 const out={id:e.id,year:e.year,month:e.month,eyebrow:e.eyebrow,title:e.title,badge:e.badge,subtitle:e.subtitle,handle:e.handle,theme:e.theme,
