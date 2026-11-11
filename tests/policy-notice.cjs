@@ -17,12 +17,21 @@ async function visit(storage, options = {}) {
     location: { pathname: options.path || '/' },
     localStorage: {
       getItem: key => { if(options.blockStorage) throw Error(); return storage[key]; },
+      removeItem: key => { delete storage[key]; },
       setItem: (key, value) => { if(options.blockStorage) throw Error(); storage[key] = value; },
     },
     document: { activeElement: element('a'), body: element('body'), createElement: element },
     DOMParser: class { parseFromString(text) { return { querySelector: () => options.empty ? null : { textContent: text } }; } },
     crypto: require('node:crypto').webcrypto, TextEncoder, Uint8Array,
-    fetch: async path => ({ ok: !options.fail, text: async () => path + (options.change && path.includes('feltetelek') ? ' updated' : '') }),
+    fetch: async path => {
+      if(path.startsWith('/adatok/')) {
+        const docPath=path.includes('adatvedelem')?'/adatvedelem.html':'/feltetelek.html';
+        const text=docPath+(options.change&&docPath.includes('feltetelek')?' updated':'');
+        const digest=require('node:crypto').createHash('sha256').update(text).digest('hex');
+        return {ok:!options.failSummary,json:async()=>({dokumentumLenyomat:options.stale?'old':digest,valtozasok:options.items||[]})};
+      }
+      return {ok:!options.fail,text:async()=>path+(options.change&&path.includes('feltetelek')?' updated':'')};
+    },
   };
   vm.runInNewContext(script, context);
   // SHA-256 resolves asynchronously through WebCrypto.
@@ -49,5 +58,10 @@ async function visit(storage, options = {}) {
   dialogs = await visit({}, { blockStorage: true });
   assert.equal(dialogs.length, 1);
   assert.doesNotThrow(() => dialogs[0].close());
+  dialogs = await visit({}, { items: ['Kézzel írt összefoglaló', '<img src=x onerror=alert(1)>'] });
+  assert.equal(dialogs[0].children[2].children[0].children[2].children[0].textContent,'Kézzel írt összefoglaló');
+  assert.equal(dialogs[0].children[2].children[0].children[2].children[1].textContent,'<img src=x onerror=alert(1)>');
+  assert.equal((await visit({}, { items:['Elavult'], stale:true }))[0].children[2].children[0].children.length,1);
+  assert.equal((await visit({}, { failSummary:true } )).length,1,'Missing summary must not suppress notice');
   console.log('Policy notice: first visit, dismissal, changed version, unchanged version, legal pages and failure cases passed.');
 })();

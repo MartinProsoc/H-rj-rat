@@ -202,3 +202,7 @@ label input[type=number]{width:110px;margin-left:6px}
 .news-report label{display:block}.news-report button{margin-top:8px}
 .new-station{display:inline-block;margin-left:8px;padding:3px 7px;border-radius:6px;background:var(--yellow);color:#16181D;font:700 14px var(--text)}
 @media(max-width:600px){.zoombar{flex-wrap:wrap}.zoombtn{width:100%;margin-top:8px}}
+
+.moderation-section{margin-block:32px}
+.zoom-guide{margin:0;padding:10px 12px;border-bottom:1px solid var(--rule);color:var(--body);font-size:14px;line-height:1.4}
+.zoombox{min-height:0}

@@ -57,11 +57,18 @@
       <p class="hint" id="testmailState" role="status"></p>
     </div>
   </section>
-  <h2>Hozzászólások moderálása</h2>
-  <section><h2>Hírekkel kapcsolatos hibajelzések</h2><p id="newsReportState" role="status"></p><ul class="modlist" id="newsReports"></ul></section>
+  <section class="moderation-section" aria-labelledby="newsReportsTitle">
+    <h2 id="newsReportsTitle">Hírekkel kapcsolatos hibajelzések</h2>
+    <p class="hint">Az olvasók hírekhez és forráslinkekhez küldött jelzései. Ellenőrzés után a Megoldva gombbal zárhatod le őket.</p>
+    <p id="newsReportState" role="status"></p>
+    <ul class="modlist" id="newsReports"></ul>
+  </section>
+  <section class="moderation-section" aria-labelledby="commentsTitle">
+  <h2 id="commentsTitle">Hozzászólások moderálása</h2>
   <p class="hint">Elöl a szűrő által visszatartott, majd a jelentett hozzászólások, utána a legfrissebbek. A visszatartott hozzászólás addig rejtve marad, amíg meg nem engeded. Az elrejtett hozzászólás csak itt látszik.</p>
   <p class="notice" id="notice" hidden></p>
   <ul class="modlist" id="list"></ul>
+  </section>
 </main>
 <footer class="foot"><div class="wrap">
   <span>© 2026 Hírjárat</span>
