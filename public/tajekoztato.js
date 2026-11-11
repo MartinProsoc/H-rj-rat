@@ -2,8 +2,8 @@
 (function(){
 'use strict';
 var documents=[
-  {path:'/adatvedelem.html',title:'Adatkezelési tájékoztató'},
-  {path:'/feltetelek.html',title:'Felhasználási feltételek'}
+  {path:'/adatvedelem.html',title:'Adatkezelési tájékoztató',summary:'/adatok/adatvedelem-valtozas.json'},
+  {path:'/feltetelek.html',title:'Felhasználási feltételek',summary:'/adatok/feltetelek-valtozas.json'}
 ];
 if(documents.some(function(d){return location.pathname===d.path||location.pathname===d.path.replace('.html','')}))return;
 var key='hj-policy-seen-v1';
@@ -33,11 +33,11 @@ function show(current){
     var item=document.createElement('li'),a=document.createElement('a');
     a.href=d.path;a.target='_blank';a.rel='noopener';a.textContent=d.title+' (új lapon)';
     item.appendChild(a);
-    var before='';try{before=localStorage.getItem(key+'-text-'+d.path)||''}catch(e){}
-    if(seen[d.path]&&before&&d.text){
+    if(d.items.length){
       var heading=document.createElement('p');heading.textContent='Mi változott?';item.appendChild(heading);
-      var excerpts=changeExcerpts(before,d.text);
-      excerpts.forEach(function(text){var p=document.createElement('p');p.textContent=text;item.appendChild(p)});
+      var changes=document.createElement('ul');
+      d.items.forEach(function(text){var li=document.createElement('li');li.textContent=text;changes.appendChild(li)});
+      item.appendChild(changes);
     }
     list.appendChild(item);
   });
@@ -45,23 +45,27 @@ function show(current){
   button.addEventListener('click',function(){dialog.close()});
   dialog.addEventListener('close',function(){
     current.forEach(function(d){seen[d.path]=d.version});
-    current.forEach(function(d){try{if(d.text)localStorage.setItem(key+'-text-'+d.path,d.text)}catch(e){}});
+    current.forEach(function(d){try{localStorage.removeItem(key+'-text-'+d.path)}catch(e){}});
     try{localStorage.setItem(key,JSON.stringify(seen))}catch(e){}
     dialog.remove();if(previous&&previous.isConnected)previous.focus();
   });
   dialog.append(title,description,list,button);document.body.appendChild(dialog);dialog.showModal();
 }
-// Szó szerinti részletek az új szövegből, nem automatikusan megfogalmazott jogi összefoglaló.
-function changeExcerpts(before,after){
-  var added=after.split(/(?<=[.!?])\s+/).filter(function(s){return s.length>15&&before.indexOf(s)<0});
-  return added.length?added.slice(0,3).map(function(s){return s.length>240?s.slice(0,240)+'…':s}):['Szövegrész törlődött vagy átrendeződött. A teljes változat a fenti hivatkozáson olvasható.'];
+// Csak a kézzel megírt, pontosan ehhez a dokumentumszöveghez tartozó összefoglaló látszik.
+function summaryItems(change,version){
+  if(!change||change.dokumentumLenyomat!==version||!Array.isArray(change.valtozasok))return [];
+  return change.valtozasok.filter(function(text){return typeof text==='string'&&text.trim()}).map(function(text){return text.trim()});
+}
+function loadSummary(path,version){
+  return fetch(path,{cache:'no-cache',credentials:'omit'}).then(function(r){
+    if(!r.ok)throw new Error('Nincs összefoglaló');return r.json();
+  }).then(function(change){return summaryItems(change,version)},function(){return []});
 }
 Promise.all(documents.map(function(d){
   return fetch(d.path,{cache:'no-cache',credentials:'omit'}).then(function(r){
     if(!r.ok)throw new Error('Nem elérhető tájékoztató');return r.text();
   }).then(function(html){return fingerprint(html).then(function(version){
-    var main=new DOMParser().parseFromString(html,'text/html').querySelector('main');
-    return {path:d.path,title:d.title,version:version,text:main.textContent.replace(/\s+/g,' ').trim()};
+    return loadSummary(d.summary,version).then(function(items){return {path:d.path,title:d.title,version:version,items:items}});
   })});
 })).then(show).catch(function(){ /* Hálózati hiba esetén a lábléc hivatkozásai továbbra is elérhetők. */ });
 })();

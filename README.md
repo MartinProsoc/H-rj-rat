@@ -36,7 +36,7 @@ Olvasói funkciók: mobilon a teljes képernyős nagyító 200%-ról indul; a je
 
 A belépett olvasók hibajelzéseket küldhetnek (legfeljebb 1000 karakter, óránként 10). A Moderálás oldalon a szerkesztő látja és megoldottnak jelölheti őket; a napi feladat 90 nap után törli, a fióktörlés azonnal eltávolítja őket. Az adatbázistábla automatikusan létrejön.
 
-A tájékoztatók értesítője a korábban látott és az új szöveg összevetéséből legfeljebb három rövid, szó szerinti új részletet mutat. Ez nem teljes jogi diff; törlésnél/átrendezésnél a teljes dokumentumra irányít. Az első látogatáskor és régebbi, szöveget még nem tároló változat esetén csak a dokumentumlinkek szerepelnek.
+A tájékoztatók felugró értesítőjében kézzel megírt összefoglaló jelenik meg. Az adatvédelemhez a `public/adatok/adatvedelem-valtozas.json`, a feltételekhez a `public/adatok/feltetelek-valtozas.json` fájl `valtozasok` listáját szerkeszd. Utána a projekt gyökeréből futtasd: `python scripts/policy-summary.py adatvedelem` vagy `python scripts/policy-summary.py feltetelek`. Ez a jelenlegi dokumentumhoz köti a listát. A dokumentum és a hozzá kötött JSON együtt kerüljön közzétételre. Hiányzó, hibás vagy más szöveghez tartozó összefoglalónál az értesítő továbbra is megjelenik, de csak a teljes dokumentum hivatkozásával. Az összefoglaló módosítása önmagában nem számít új dokumentumváltozatnak. A böngésző a dokumentum teljes szövegét már nem tárolja, a korábbi szövegmásolatot az értesítő bezárásakor eltávolítja.
 
 A legegyszerűbb a **weboldali térképkiadás** (`/kiadas.html`, csak az `ADMIN_EMAILS`-ben szereplő fiókokkal):
 
