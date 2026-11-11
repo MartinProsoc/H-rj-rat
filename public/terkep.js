@@ -4,6 +4,22 @@
 var $=function(id){return document.getElementById(id)};
 var M=window.HJMap,drawMap=M.drawMap,codeChip=M.codeChip,real=M.real,h=M.h;
 
+function sourceLine(src){
+  var p=h('p','src','Forrás: ');
+  src.split(/(https?:\/\/[^\s<>"']+)/gi).forEach(function(part,i){
+    if(i%2){
+      try{
+        var url=new URL(part);
+        if(url.protocol==='http:'||url.protocol==='https:'){
+          var a=h('a',null,part);a.href=part;p.appendChild(a);return;
+        }
+      }catch(e){}
+    }
+    p.appendChild(document.createTextNode(part));
+  });
+  return p;
+}
+
 function render(data,id,ids){
   var ed=data.editions[id];
   $('older').hidden=id===ids[0];
@@ -30,7 +46,7 @@ function render(data,id,ids){
     var ls=h('div','lines');(info.mem[s.id]||[]).forEach(function(lid){var l=info.lm[lid];var chip=codeChip(l);chip.title=l.name;ls.appendChild(chip)});
     if(ls.childNodes.length)c.appendChild(ls);
     var sum=real(s.summary);if(sum)c.appendChild(h('p',null,sum));
-    var src=real(s.source);if(src)c.appendChild(h('p','src','Forrás: '+src));
+    var src=real(s.source);if(src)c.appendChild(sourceLine(src));
     cards.appendChild(c);
   });
   loadSocial(id,list);
