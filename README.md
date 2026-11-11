@@ -66,6 +66,8 @@ A `src/szuro.js` figyeli a durva és gyűlöletkeltő szavakat (magyarul és ang
 
 ## Az adatkezelési tájékoztató módosítása
 
+A weboldal a `tajekoztato.js` segítségével az adatkezelési tájékoztató és a felhasználási feltételek `<main>` szövegének változását automatikusan felismeri. Az első látogatáskor bemutatja a dokumentumokat, később csak a megváltozottakat jelzi egy bezárható ablakban. A bezárás a böngésző helyi tárolójában jegyzi meg a látott változatot; ez értesítés, nem jogi hozzájárulás. Másik böngészőben, törölt vagy tiltott helyi tárolóval az ablak újra megjelenhet. A dokumentumok saját oldalain nincs felugró ablak. Újabb tájékoztató a `tajekoztato.js` dokumentumlistájában adható hozzá. Az e-mailes értesítés alábbi folyamata ettől függetlenül működik.
+
 1. Írd át a `public/adatvedelem.html`-t, és benne a „Hatályos:” dátumot.
 2. A `public/adatok/adatvedelem-valtozas.json`-ban írd át a `verzio`-t (pl. a mai dátumra), a `hatalyos` dátumot, és a `valtozasok` listába írd be röviden, mi változik.
 
