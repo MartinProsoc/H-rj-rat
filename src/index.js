@@ -15,6 +15,10 @@ const INACTIVE_DAYS = 365;
 const WARN_DAYS = 30;
 
 const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS news_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    edition TEXT NOT NULL, station TEXT NOT NULL, user_id TEXT NOT NULL,
+    body TEXT NOT NULL, created_at INTEGER NOT NULL, resolved INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     email TEXT UNIQUE,
@@ -164,6 +168,7 @@ async function listFavorites(env, user) {
 
 async function deleteUser(env, userId) {
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM news_reports WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM reports WHERE user_id = ? OR comment_id IN (SELECT id FROM comments WHERE user_id = ?)').bind(userId, userId),
     env.DB.prepare('DELETE FROM comments WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM favorites WHERE user_id = ?').bind(userId),
@@ -549,6 +554,31 @@ async function api(req, env, url) {
   }
 
   // --- moderálás ---
+  if (path === '/api/news-reports' && method === 'POST') {
+    if (!user) return err(401, 'A jelzéshez lépj be.');
+    const body = await readJson(req) || {};
+    if (!validKey(body.edition) || !validKey(body.station) || typeof body.body !== 'string' || !body.body.trim() || body.body.length > 1000)
+      return err(400, 'Adj meg egy megállót és legfeljebb 1000 karakteres jelzést.');
+    if (await limited(env, 'news-report:' + user.id, 10, 60 * 60000)) return err(429, 'Most túl sok jelzést küldtél. Próbáld újra később.');
+    const maps = await loadMaps(env, false);
+    const edition = maps.editions[body.edition];
+    if (!edition || !edition.stations.some(s => s.id === body.station && !s.draft)) return err(404, 'Ez a megálló nem érhető el.');
+    await env.DB.prepare('INSERT INTO news_reports (edition, station, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(body.edition, body.station, user.id, body.body.trim(), now()).run();
+    return json({ ok: true });
+  }
+  if (path === '/api/admin/news-reports' && method === 'GET') {
+    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    const { results } = await env.DB.prepare('SELECT id, edition, station, body, created_at FROM news_reports WHERE resolved = 0 ORDER BY created_at DESC LIMIT 200').all();
+    return json({ reports: results });
+  }
+  if (path === '/api/admin/news-reports' && method === 'PATCH') {
+    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    const body = await readJson(req) || {};
+    if (!Number.isSafeInteger(body.id) || body.id < 1) return err(400, 'Hibás jelzés.');
+    await env.DB.prepare('UPDATE news_reports SET resolved = 1 WHERE id = ?').bind(body.id).run();
+    return json({ ok: true });
+  }
   if (path === '/api/admin/comments' && method === 'GET') {
     if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
     const { results } = await env.DB.prepare(
@@ -1055,6 +1085,10 @@ export default {
     return env.ASSETS.fetch(req);
   },
   async scheduled(event, env, ctx) {
-    if (env.DB) ctx.waitUntil(dailyMail(env));
+    if (env.DB) ctx.waitUntil((async () => {
+      await ensureSchema(env);
+      await env.DB.prepare('DELETE FROM news_reports WHERE created_at < ?').bind(now() - 90 * 86400000).run();
+      await dailyMail(env);
+    })());
   },
 };

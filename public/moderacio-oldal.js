@@ -32,6 +32,19 @@ function load(){
   },function(e){say(e.status===403?'Ehhez szerkesztői jogosultság kell.':e.message)});
 }
 load();
+function loadNewsReports(){
+  HJ.api('/api/admin/news-reports').then(function(d){
+    var ul=document.getElementById('newsReports');ul.innerHTML='';
+    document.getElementById('newsReportState').textContent=d.reports.length?'':'Nincs nyitott hibajelzés.';
+    d.reports.forEach(function(r){
+      var li=el('li','card'),a=el('a',null,r.edition+' / '+r.station);a.href='/?ho='+encodeURIComponent(r.edition)+'#m-'+encodeURIComponent(r.station);
+      var done=el('button','btn ghost','Megoldva');done.type='button';
+      done.addEventListener('click',function(){done.disabled=true;HJ.api('/api/admin/news-reports',{method:'PATCH',body:{id:r.id}}).then(loadNewsReports,function(e){done.disabled=false;document.getElementById('newsReportState').textContent=e.message})});
+      li.append(a,el('p','cmeta',HJ.fmtDate(r.created_at)),el('p','cbody',r.body),done);ul.appendChild(li);
+    });
+  },function(e){document.getElementById('newsReportState').textContent=e.message});
+}
+loadNewsReports();
 
 // Az adatkezelési tájékoztató változásáról szóló levél csak a szerkesztő jóváhagyása után megy ki.
 var pol=document.getElementById('policy'),polGo=document.getElementById('policyGo'),polEdit=document.getElementById('policyEdit'),polForm=document.getElementById('policyForm');

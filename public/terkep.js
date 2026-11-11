@@ -49,6 +49,7 @@ function render(data,id,ids){
     var src=real(s.source);if(src)c.appendChild(sourceLine(src));
     cards.appendChild(c);
   });
+  HJReader.enhance(ed,id,list,info);
   loadSocial(id,list);
   var handle=(real(ed.handle)||'hirjarat.hu').replace(/^@/,'');
   if(handle&&/^[A-Za-z0-9._]+$/.test(handle)){$('follow').hidden=false;$('followLink').href='https://www.instagram.com/'+handle+'/';$('followLink').textContent='Kövess: @'+handle}
