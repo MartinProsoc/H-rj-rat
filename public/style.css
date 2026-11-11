@@ -65,7 +65,7 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(
 .stops{padding-block:24px 8px}
 .stops h2,.page h1,.page h2{margin:0 0 6px;font:800 34px/1 var(--display)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin-top:16px}
-.card{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:16px;scroll-margin-top:16px}
+.card{min-width:0;overflow-wrap:anywhere;background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:16px;scroll-margin-top:16px}
 .card:target{box-shadow:0 0 0 3px var(--accent)}
 .card .date{margin:0;font:700 13px/1 var(--text);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .card h3{margin:6px 0 8px;font:700 26px/1.05 var(--display)}
