@@ -185,3 +185,12 @@ label input[type=number]{width:110px;margin-left:6px}
 .mailedit label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:14px}
 .mailpreview{display:block;width:100%;max-width:560px;height:520px;border:1px solid var(--rule);border-radius:10px;background:#F4F1EA}
 #policyPreviewHead{margin-top:14px}
+
+/* Első látogatás és a tájékoztatók változásai. */
+.policy-notice{width:calc(100% - 32px);max-width:540px;max-height:calc(100dvh - 32px);overflow:auto;overflow-wrap:anywhere;padding:24px;border:1px solid var(--rule);border-radius:16px;background:var(--panel);color:var(--ink);font:inherit}
+.policy-notice::backdrop{background:rgba(0,0,0,.65)}
+.policy-notice h2{margin:0 0 12px;font:700 32px/1.1 var(--display)}
+.policy-notice p{color:var(--body)}
+.policy-notice ul{padding-left:20px}
+.policy-notice li{margin:12px 0}
+.policy-notice button{min-height:44px;padding:10px 18px;border:0;border-radius:999px;background:var(--ink);color:var(--ground);font:600 16px var(--text);cursor:pointer}
