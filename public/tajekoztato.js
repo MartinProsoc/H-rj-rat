@@ -32,20 +32,36 @@ function show(current){
   changed.forEach(function(d){
     var item=document.createElement('li'),a=document.createElement('a');
     a.href=d.path;a.target='_blank';a.rel='noopener';a.textContent=d.title+' (új lapon)';
-    item.appendChild(a);list.appendChild(item);
+    item.appendChild(a);
+    var before='';try{before=localStorage.getItem(key+'-text-'+d.path)||''}catch(e){}
+    if(seen[d.path]&&before&&d.text){
+      var heading=document.createElement('p');heading.textContent='Mi változott?';item.appendChild(heading);
+      var excerpts=changeExcerpts(before,d.text);
+      excerpts.forEach(function(text){var p=document.createElement('p');p.textContent=text;item.appendChild(p)});
+    }
+    list.appendChild(item);
   });
   var button=document.createElement('button');button.type='button';button.textContent='Rendben, bezárom';button.autofocus=true;
   button.addEventListener('click',function(){dialog.close()});
   dialog.addEventListener('close',function(){
     current.forEach(function(d){seen[d.path]=d.version});
+    current.forEach(function(d){try{if(d.text)localStorage.setItem(key+'-text-'+d.path,d.text)}catch(e){}});
     try{localStorage.setItem(key,JSON.stringify(seen))}catch(e){}
     dialog.remove();if(previous&&previous.isConnected)previous.focus();
   });
   dialog.append(title,description,list,button);document.body.appendChild(dialog);dialog.showModal();
 }
+// Szó szerinti részletek az új szövegből, nem automatikusan megfogalmazott jogi összefoglaló.
+function changeExcerpts(before,after){
+  var added=after.split(/(?<=[.!?])\s+/).filter(function(s){return s.length>15&&before.indexOf(s)<0});
+  return added.length?added.slice(0,3).map(function(s){return s.length>240?s.slice(0,240)+'…':s}):['Szövegrész törlődött vagy átrendeződött. A teljes változat a fenti hivatkozáson olvasható.'];
+}
 Promise.all(documents.map(function(d){
   return fetch(d.path,{cache:'no-cache',credentials:'omit'}).then(function(r){
     if(!r.ok)throw new Error('Nem elérhető tájékoztató');return r.text();
-  }).then(fingerprint).then(function(version){return {path:d.path,title:d.title,version:version}});
+  }).then(function(html){return fingerprint(html).then(function(version){
+    var main=new DOMParser().parseFromString(html,'text/html').querySelector('main');
+    return {path:d.path,title:d.title,version:version,text:main.textContent.replace(/\s+/g,' ').trim()};
+  })});
 })).then(show).catch(function(){ /* Hálózati hiba esetén a lábléc hivatkozásai továbbra is elérhetők. */ });
 })();

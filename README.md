@@ -32,6 +32,12 @@ Első beállítás a Cloudflare-en: Create an app → Continue with GitHub → e
 
 ## Havi frissítés
 
+Olvasói funkciók: mobilon a teljes képernyős nagyító 200%-ról indul; a jelmagyarázat gombjai együtt szűrik a térképet és a hírkártyákat. A kártyák közvetlen, hónapot is tartalmazó linkje másolható. Az „Új” jelzés az adott böngészőben, a hónap előző megnyitása óta hozzáadott azonosítókat mutatja; első látogatáskor nincs jelölés. Tárolótörléskor ez az előzmény elvész.
+
+A belépett olvasók hibajelzéseket küldhetnek (legfeljebb 1000 karakter, óránként 10). A Moderálás oldalon a szerkesztő látja és megoldottnak jelölheti őket; a napi feladat 90 nap után törli, a fióktörlés azonnal eltávolítja őket. Az adatbázistábla automatikusan létrejön.
+
+A tájékoztatók értesítője a korábban látott és az új szöveg összevetéséből legfeljebb három rövid, szó szerinti új részletet mutat. Ez nem teljes jogi diff; törlésnél/átrendezésnél a teljes dokumentumra irányít. Az első látogatáskor és régebbi, szöveget még nem tároló változat esetén csak a dokumentumlinkek szerepelnek.
+
 A legegyszerűbb a **weboldali térképkiadás** (`/kiadas.html`, csak az `ADMIN_EMAILS`-ben szereplő fiókokkal):
 
 1. **+ Új hónap**: év és hónap, a négy vonal (Politika, Gazdaság, Tudomány, Kultúra) magától létrejön.

@@ -8,7 +8,8 @@ if(!btn||!zoom)return;
 var STEPS=[1,1.5,2,3,4],step=0,svg=null,aspect=1,opener=null;
 
 // A gomb csak akkor látszik, ha van kirajzolt térkép.
-new MutationObserver(function(){btn.hidden=!map.querySelector('svg[role="group"]')}).observe(map,{childList:true});
+function available(){btn.hidden=!map.querySelector('svg[role="group"]')}
+new MutationObserver(available).observe(map,{childList:true});available();
 
 function size(keepCenter){
   if(!svg)return;
@@ -23,9 +24,9 @@ function size(keepCenter){
 function open(){
   var src=map.querySelector('svg[role="group"]');if(!src)return;
   opener=document.activeElement;
-  svg=src.cloneNode(true);svg.removeAttribute('role');svg.setAttribute('aria-hidden','true');
+  svg=src.cloneNode(true);
   var vb=svg.viewBox.baseVal;aspect=vb&&vb.height?vb.width/vb.height:1;
-  box.innerHTML='';box.appendChild(svg);step=0;
+  box.innerHTML='';box.appendChild(svg);step=window.innerWidth<=600?2:0;
   zoom.hidden=false;document.body.style.overflow='hidden';
   size(false);$('zoomClose').focus();
   try{history.pushState({hjZoom:1},'')}catch(e){}
