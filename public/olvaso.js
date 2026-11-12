@@ -10,6 +10,42 @@ function newStations(edition,ids){
   return visits[edition];
 }
 function enhance(ed,id,list,info){
+  var oldReport=document.getElementById('newsReportDialog');if(oldReport)oldReport.remove();
+  var report=h('dialog','news-report');report.id='newsReportDialog';report.setAttribute('aria-labelledby','newsReportTitle');
+  var reportTitle=h('h2',null,'Hiba jelzése');reportTitle.id='newsReportTitle';
+  var reportNews=h('p','report-news');reportNews.id='newsReportNews';report.setAttribute('aria-describedby',reportNews.id);
+  var close=h('button','btn ghost','Bezárás');close.type='button';
+  var form=h('form'),label=h('label',null,'Mi a probléma?'),text=h('textarea');
+  text.required=true;text.name='report';text.maxLength=1000;text.rows=4;label.appendChild(text);
+  var send=h('button','btn','Jelzés elküldése');send.type='submit';
+  var result=h('p','hint');result.setAttribute('role','status');
+  var login=h('a','btn ghost','Lépj be a hibajelzéshez');login.hidden=true;
+  form.append(label,send);report.append(reportTitle,reportNews,result,form,login,close);document.body.appendChild(report);
+  var activeStation=null,reportTrigger=null,request=0;
+  close.addEventListener('click',function(){report.close()});
+  report.addEventListener('close',function(){request++;if(reportTrigger&&reportTrigger.isConnected)reportTrigger.focus()});
+  function openReport(s,trigger){
+    activeStation=s;reportTrigger=trigger;var current=++request;
+    reportNews.textContent=String(s.name).replace(/\n/g,' ');text.value='';form.hidden=true;login.hidden=true;
+    result.textContent='Belépés ellenőrzése…';report.showModal();close.focus();
+    HJ.me().then(function(user){
+      if(current!==request||!report.open)return;
+      form.hidden=!user;login.hidden=!!user;login.href=HJ.loginUrl('#m-'+s.id);
+      result.textContent=user?'Legfeljebb 1000 karakterben írd le a hibát.':'Az elküldéshez belépés szükséges.';
+      if(user)text.focus();else login.focus();
+    }).catch(function(e){if(current===request&&report.open)result.textContent=e.message||'A belépést most nem sikerült ellenőrizni.'});
+  }
+  form.addEventListener('submit',function(e){
+    e.preventDefault();if(!text.value.trim()||send.disabled)return;
+    var station=activeStation,current=request,body=text.value.trim();send.disabled=true;
+    HJ.me().then(function(user){
+      if(!user){location.href=HJ.loginUrl('#m-'+station.id);return}
+      return HJ.api('/api/news-reports',{method:'POST',body:{edition:id,station:station.id,body:body}}).then(function(){
+        if(current!==request)return;
+        result.textContent='Köszönjük, a szerkesztő megkapta a jelzést.';text.value='';
+      });
+    }).catch(function(e){if(current===request)result.textContent=e.message}).finally(function(){send.disabled=false});
+  });
   var fresh=newStations(id,list.map(function(s){return s.id}));
   var legend=document.getElementById('legend');legend.innerHTML='';
   var status=document.getElementById('filterStatus');
@@ -48,28 +84,12 @@ function enhance(ed,id,list,info){
       navigator.clipboard.writeText(url.href).then(function(){message.textContent='A linket kimásoltuk.'},fallback);
     });
     row.appendChild(share);row.appendChild(message);card.appendChild(row);
-    var details=h('details','news-report'),summary=h('summary',null,'Hiba jelzése');details.appendChild(summary);
-    var form=h('form'),label=h('label',null,'Mi a probléma?'),text=h('textarea');
-    text.required=true;text.name='report';text.maxLength=1000;text.rows=3;label.appendChild(text);
-    var send=h('button','btn ghost','Jelzés elküldése');send.type='submit';
-    var result=h('p','hint','Az elküldéshez belépés szükséges.');result.setAttribute('role','status');
-    form.append(label,send,result);details.appendChild(form);card.appendChild(details);
-    details.addEventListener('toggle',function(){
-      if(!details.open)return;
-      HJ.me().then(function(user){
-        form.hidden=!user;
-        if(!user&&!details.querySelector('.report-login')){
-          var login=h('a','report-login','Lépj be a hibajelzéshez');login.href=HJ.loginUrl('#m-'+s.id);details.appendChild(login);
-        }
-      });
-    });
-    form.addEventListener('submit',function(e){
-      e.preventDefault();if(!text.value.trim())return;send.disabled=true;
-      HJ.me().then(function(user){
-        if(!user){location.href=HJ.loginUrl('#m-'+s.id);return}
-        return HJ.api('/api/news-reports',{method:'POST',body:{edition:id,station:s.id,body:text.value.trim()}}).then(function(){result.textContent='Köszönjük, a szerkesztő megkapta a jelzést.';text.value=''});
-      }).catch(function(e){result.textContent=e.message}).finally(function(){send.disabled=false});
-    });
+    card.classList.add('reportable');
+    var reportButton=h('button','report-button');reportButton.type='button';
+    reportButton.title='Hiba jelzése';reportButton.setAttribute('aria-label','Hiba jelzése: '+String(s.name).replace(/\n/g,' '));
+    reportButton.setAttribute('aria-haspopup','dialog');reportButton.setAttribute('aria-controls',report.id);
+    var icon=h('span',null,'!');icon.setAttribute('aria-hidden','true');reportButton.appendChild(icon);
+    reportButton.addEventListener('click',function(){openReport(s,reportButton)});card.prepend(reportButton);
   });
   filter(null);
   // A közvetlenül megosztott hír szűrés után is előhozható.
@@ -77,3 +97,4 @@ function enhance(ed,id,list,info){
 }
 window.HJReader={enhance:enhance,newStations:newStations};
 })();
+
