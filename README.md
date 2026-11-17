@@ -32,6 +32,10 @@ Első beállítás a Cloudflare-en: Create an app → Continue with GitHub → e
 
 ## Havi frissítés
 
+A főoldalon a **Vezess végig a hónapon** gomb egyesével mutatja a híreket, Előző/Következő gombbal és az aktuális megállót kiemelő kis térképpel. Az Összes megálló vagy az utolsó hírnél a Befejezés visszaadja a teljes listát. A témaszűrő választása kilép a vezetett nézetből.
+
+A **Megosztókártya** minden hírnél letölthető 1080×1350-es PNG-t készít címmel, dátummal, rövid összefoglalóval, forrással és térképrészlettel. Hosszú szöveget a képen három pont rövidít. A megálló közvetlen linkje másolható, és támogatott böngészőben a kép a rendszer megosztómenüjével is továbbítható. A funkciók a `public/olvasas.js` és `public/olvasas.css` fájlokban vannak; a meglévő olvasói eszközöket az `olvaso.js` tartalmazza. Böngészős ellenőrzés Windowson, telepített Chrome-mal: `node tests/olvasas.test.cjs` (helyi mintaadatokkal).
+
 Olvasói funkciók: mobilon a teljes képernyős nagyító 200%-ról indul; a jelmagyarázat gombjai együtt szűrik a térképet és a hírkártyákat. A kártyák közvetlen, hónapot is tartalmazó linkje másolható. Az „Új” jelzés az adott böngészőben, a hónap előző megnyitása óta hozzáadott azonosítókat mutatja; első látogatáskor nincs jelölés. Tárolótörléskor ez az előzmény elvész.
 
 A belépett olvasók hibajelzéseket küldhetnek (legfeljebb 1000 karakter, óránként 10). A Moderálás oldalon a szerkesztő látja és megoldottnak jelölheti őket; a napi feladat 90 nap után törli, a fióktörlés azonnal eltávolítja őket. Az adatbázistábla automatikusan létrejön.

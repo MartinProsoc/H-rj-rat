@@ -52,6 +52,7 @@ function enhance(ed,id,list,info){
   if(!status){status=h('p','hint');status.id='filterStatus';status.setAttribute('role','status');legend.after(status)}
   var selected=null;
   function filter(line){
+    if(window.HJJourney)HJJourney.reset();
     selected=line;
     Array.from(legend.querySelectorAll('button')).forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.line===(line||'')))});
     var count=0;
@@ -93,7 +94,8 @@ function enhance(ed,id,list,info){
   });
   filter(null);
   // A közvetlenül megosztott hír szűrés után is előhozható.
-  window.onhashchange=function(){filter(null)};
+  window.HJReader.resetFilter=function(){filter(null)};
+  window.onhashchange=function(){if(!(window.HJJourney&&HJJourney.isActive()))filter(null)};
 }
 window.HJReader={enhance:enhance,newStations:newStations};
 })();
