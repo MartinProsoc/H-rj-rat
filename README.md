@@ -42,7 +42,9 @@ A belépett olvasók hibajelzéseket küldhetnek (legfeljebb 1000 karakter, ór�
 
 A tájékoztatók felugró értesítőjében kézzel megírt összefoglaló jelenik meg. Az adatvédelemhez a `public/adatok/adatvedelem-valtozas.json`, a feltételekhez a `public/adatok/feltetelek-valtozas.json` fájl `valtozasok` listáját szerkeszd. Utána a projekt gyökeréből futtasd: `python scripts/policy-summary.py adatvedelem` vagy `python scripts/policy-summary.py feltetelek`. Ez a jelenlegi dokumentumhoz köti a listát. A dokumentum és a hozzá kötött JSON együtt kerüljön közzétételre. Hiányzó, hibás vagy más szöveghez tartozó összefoglalónál az értesítő továbbra is megjelenik, de csak a teljes dokumentum hivatkozásával. Az összefoglaló módosítása önmagában nem számít új dokumentumváltozatnak. A böngésző a dokumentum teljes szövegét már nem tárolja, a korábbi szövegmásolatot az értesítő bezárásakor eltávolítja.
 
-A legegyszerűbb a **weboldali térképkiadás** (`/kiadas.html`, csak az `ADMIN_EMAILS`-ben szereplő fiókokkal):
+A **teljes webes térképszerkesztő** a Fiókom oldalról érhető el (`/szerkeszto.html`, az `ADMIN_EMAILS`-ben szereplő fiókokkal). Itt készül a térkép, a carousel, a rendkívüli sztori és a Reels-videó. A mentés automatikus, a szerkesztői képekkel együtt. Korábbi JSON-mentést a fejlécből tölthetsz be. A **Közzététel → Weboldal** panel gombja teszi láthatóvá a megállókat vagy frissíti az élő térképet. A szerkesztői képek és a félkész megállók a munkapéldányban maradnak.
+
+A **Kiadások kezelése** felületen (`/kiadas.html`) elrejthető egy közzétett térkép, és továbbra is elérhető az egyszerű megállószerkesztés:
 
 1. **+ Új hónap**: év és hónap, a négy vonal (Politika, Gazdaság, Tudomány, Kultúra) magától létrejön.
 2. **+ Új megálló**: nap, rövid név, vonal (kettő = átszállás), 1–2 mondat, forrás. A térképet az oldal magától rendezi el (a vonalak oszlopok, a megállók időrendben).
