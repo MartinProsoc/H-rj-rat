@@ -53,6 +53,9 @@ const ico=n=>'<svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="n
 function lum(hex){const n=parseInt(String(hex).slice(1),16)||0;const c=[n>>16&255,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
 function textOn(hex){return lum(hex)>.4?DARK:LIGHT}
 const HOSTED=!!(window.claude&&typeof window.claude.use==='function');
+const WEBSITE=!!(window.HJ&&!HOSTED&&/^\/szerkeszto(?:\.html)?$/.test(location.pathname));
+const EDITOR_API='/api/admin/editor';
+const MAX_SITE_IMAGE=1500000;
 const CLIENT=uid('c');
 const REDUCED=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -63,11 +66,14 @@ async function idbPut(k,v){const db=await idb();if(!db)return false;return new P
 
 const S={mode:'loading',store:null,db:null,editions:{},pending:new Set(),curId:null,ed:null,tab:'carousel',slideId:null,stationId:null,breakingId:null,grid:true,drag:true,collide:true,scale:2,status:'loading',undo:[],redo:[],lastPush:0,dirtyAt:0,saving:false,dragging:null,addOpen:false,newOpen:false,importData:null,open:{},busy:false,pubView:'reel',issues:[],checkedAt:0,base:{},resetOpen:false,recording:false,autoReel:true,gotRemote:false,ibLine:'',siteLink:''};
 
-const PK='hirterkep-prefs',LK='hirterkep-local';
+const PK='hirterkep-prefs',LK=WEBSITE?'hirjarat-web-editor':'hirterkep-local';
+const versions={};
+const published=new Set();
+const websiteConflicts=new Set();
 function prefLoad(){try{return JSON.parse(localStorage.getItem(PK)||'{}')||{}}catch(e){return {}}}
 function prefSave(){try{localStorage.setItem(PK,JSON.stringify({grid:S.grid,drag:S.drag,collide:S.collide,scale:S.scale,cur:S.curId}))}catch(e){}}
 function cacheLoad(){try{return JSON.parse(localStorage.getItem(LK)||'null')}catch(e){return null}}
-function cacheSave(){try{localStorage.setItem(LK,JSON.stringify({editions:S.editions,pending:[...S.pending]}));return true}catch(e){return false}}
+function cacheSave(){try{localStorage.setItem(LK,JSON.stringify({editions:S.editions,pending:[...S.pending],...(WEBSITE?{versions,published:[...published]}:{})}));return true}catch(e){return false}}
 async function useCap(name){try{if(HOSTED)return await window.claude.use(name)}catch(e){}return null}
 
 function stMap(ed){const m={};ed.stations.forEach(s=>m[s.id]=s);return m}
@@ -138,24 +144,33 @@ return normalize(ed,id);
 
 const IMG=new Map(),LOCALIMG=new Map();
 function imgKey(r){return r.lid?'l:'+r.lid:'a:'+r.id}
+function remoteImage(id){return WEBSITE?(/^[a-f0-9]{64}$/.test(id)?EDITOR_API+'/images/'+id:''):'/_blob/'+encodeURIComponent(id)}
 async function loadImg(r){
 let src='';
 if(r.lid){src=LOCALIMG.get(r.lid)||'';if(!src){const b=await idbGet('img:'+r.lid);if(b){src=URL.createObjectURL(b);LOCALIMG.set(r.lid,src)}}}
-else if(r.id){src='/_blob/'+r.id;try{const res=await fetch(src);if(res.ok)src=URL.createObjectURL(await res.blob())}catch(e){}}
+else if(r.id){const path=remoteImage(r.id);if(path){const res=await fetch(path);if(res.ok)src=URL.createObjectURL(await res.blob())}}
 if(!src)throw new Error('nosrc');
 return await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('load'));im.src=src});
 }
 function getImg(r){const k=imgKey(r);let e=IMG.get(k);if(!e){e={img:null,state:'loading',p:null};IMG.set(k,e);e.p=loadImg(r).then(im=>{e.img=im;e.state='ok';scheduleDraw(true);return im},()=>{e.state='err';scheduleDraw(true);return null})}return e}
 function imagesReady(refs){return Promise.all(refs.filter(Boolean).map(r=>getImg(r).p))}
-function imgSrc(r){if(r.lid)return LOCALIMG.get(r.lid)||'';return r.id?'/_blob/'+r.id:''}
+function imgSrc(r){if(r.lid)return LOCALIMG.get(r.lid)||'';return r.id?remoteImage(r.id):''}
 async function prepImage(file){
 const url=URL.createObjectURL(file);
 try{
 const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
 const iw=im.naturalWidth,ih=im.naturalHeight;const s=Math.min(1,3240/Math.max(iw,ih));const w=Math.max(1,Math.round(iw*s)),h=Math.max(1,Math.round(ih*s));
 const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d');c.fillStyle='#FFFFFF';c.fillRect(0,0,w,h);c.drawImage(im,0,0,w,h);
-const blob=await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('enc')),'image/jpeg',.9));
-return {blob,w,h};
+const encode=quality=>new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('enc')),'image/jpeg',quality));
+let blob=await encode(.9);
+while(WEBSITE&&blob.size>MAX_SITE_IMAGE){
+  const preview=document.createElement('canvas');preview.width=cv.width;preview.height=cv.height;
+  preview.getContext('2d').drawImage(cv,0,0);
+  cv.width=Math.max(1,Math.floor(cv.width*.75));cv.height=Math.max(1,Math.floor(cv.height*.75));
+  c.drawImage(preview,0,0,cv.width,cv.height);
+  blob=await encode(.85);
+}
+return {blob,w:cv.width,h:cv.height};
 }finally{URL.revokeObjectURL(url)}
 }
 let assetsP=null;
@@ -172,7 +187,7 @@ if(!file||!S.ed)return;
 if(file.type&&!/^image\//.test(file.type)){toast('Ez nem képfájl.');return}
 toast('Kép előkészítése…');
 let prep;try{prep=await prepImage(file)}catch(e){toast('Ezt a képet nem tudom megnyitni. Próbáld JPG vagy PNG formátumban.');return}
-const lid=uid('img');await idbPut('img:'+lid,prep.blob);
+const lid=uid('img');if(!await idbPut('img:'+lid,prep.blob)&&WEBSITE){toast('A képet nem sikerült előkészíteni a mentéshez.');return}
 const local=URL.createObjectURL(prep.blob);LOCALIMG.set(lid,local);
 const ref={id:'',lid,w:prep.w,h:prep.h,fx:.5,fy:.5,zoom:1,credit:''};
 const im=await new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=local});
@@ -913,11 +928,103 @@ function undo(){if(!S.undo.length)return;S.redo.push(JSON.stringify(S.ed));resto
 function redo(){if(!S.redo.length)return;S.undo.push(JSON.stringify(S.ed));restoreState(S.redo.pop())}
 
 let saveTimer=0,flushing=false;
+let websiteFlush=null, websitePublishing=false;
+const saveGenerations=new Map();
+function stageWebsiteEdition(ed){
+  saveGenerations.set(ed.id,(saveGenerations.get(ed.id)||0)+1);
+  S.pending.add(ed.id);
+}
+async function websiteImageRefs(ed){
+  const uploaded=new Map();
+  for(const ref of allImgRefs(ed)){
+    if(!ref.lid)continue;
+    if(!uploaded.has(ref.lid)){
+      const blob=await idbGet('img:'+ref.lid);
+      if(!blob)throw new Error('Egy hozzáadott kép hiányzik. Töltsd fel újra, vagy távolítsd el a mentéshez.');
+      const response=await fetch(EDITOR_API+'/images',{method:'POST',headers:{'content-type':'image/jpeg'},body:blob});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||'A képet nem sikerült menteni.');
+      uploaded.set(ref.lid,result.id);
+    }
+    ref.id=uploaded.get(ref.lid);
+    ref.lid='';
+  }
+  return uploaded;
+}
+function syncWebsite(){
+  if(websiteFlush)return websiteFlush;
+  if(navigator.onLine===false){setStatus('offline');return Promise.resolve()}
+  websiteFlush=(async()=>{
+    const attempted=new Map();
+    let lastError='';
+    while(true){
+      const id=[...S.pending].find(key=>!websiteConflicts.has(key)&&attempted.get(key)!==(saveGenerations.get(key)||0));
+      if(!id)break;
+      const generation=saveGenerations.get(id)||0;
+      attempted.set(id,generation);
+      const snapshot=clone(S.editions[id]);
+      try{
+        const images=await websiteImageRefs(snapshot);
+        const result=await window.HJ.api(EDITOR_API+'/'+id,{method:'PUT',body:{revision:versions[id]||null,data:snapshot}});
+        versions[id]=result.revision;
+        allImgRefs(S.editions[id]).forEach(ref=>{
+          if(!images.has(ref.lid))return;
+          ref.id=images.get(ref.lid);
+          const image=IMG.get(imgKey(ref));if(image)IMG.set('a:'+ref.id,image);
+          ref.lid='';
+        });
+        if((saveGenerations.get(id)||0)===generation)S.pending.delete(id);
+      }catch(error){
+        if(error.status===409)websiteConflicts.add(id);
+        lastError=error.message;
+      }
+      cacheSave();
+    }
+    if(!saveTimer)setStatus(S.pending.size?'error':'ok');
+    if(lastError&&S.websiteError!==lastError)toast(lastError);
+    S.websiteError=S.pending.size?lastError||S.websiteError:'';
+    const actions=$('#website-actions');if(actions)actions.innerHTML=websiteActions();
+  })().finally(()=>{websiteFlush=null});
+  return websiteFlush;
+}
+async function initWebsite(){
+  S.store='website';
+  const cached=cacheLoad()||{};
+  let remote;
+  try{remote=await window.HJ.api(EDITOR_API)}
+  catch(error){
+    if(error.status===403||!cached.editions){
+      $('#loading p').textContent=error.status===403?'A szerkesztő megnyitásához jelentkezz be újra.':'A kiadásokat nem sikerült betölteni. Az újrapróbáláshoz frissítsd az oldalt.';
+      setStatus('error');return;
+    }
+    remote={editions:cached.editions,revisions:cached.versions,published:cached.published};
+  }
+  for(const [id,ed] of Object.entries(remote.editions||{}))S.editions[id]=normalize(ed,id);
+  Object.assign(versions,remote.revisions);
+  (remote.published||[]).forEach(id=>published.add(id));
+  for(const id of cached.pending||[]){
+    if(!cached.editions?.[id])continue;
+    S.editions[id]=normalize(cached.editions[id],id);
+    versions[id]=cached.versions?.[id]||null;
+    S.pending.add(id);
+  }
+  S.curId=new URLSearchParams(location.search).get('ho');
+  pickCurrent();S.mode=S.ed?'ready':'empty';S.status=S.pending.size?'saving':'ok';cacheSave();renderAll();
+  if(S.pending.size)syncWebsite();
+}
+function reloadWebsiteEdition(){
+  if(!S.ed||!websiteConflicts.has(S.ed.id))return;
+  if(!confirm('Elveted a hónap helyi módosításait és betöltöd a szerveren lévő változatot?'))return;
+  clearTimeout(saveTimer);saveTimer=0;
+  S.pending.delete(S.ed.id);
+  cacheSave();location.reload();
+}
 function touch(){S.dirtyAt=Date.now();scheduleSave();scheduleDraw()}
 function scheduleSave(){clearTimeout(saveTimer);setStatus('saving');saveTimer=setTimeout(saveNow,700)}
 async function saveNow(){
 clearTimeout(saveTimer);saveTimer=0;const ed=S.ed;if(!ed)return;
 ed.updatedAt=new Date().toISOString();ed.savedBy=CLIENT;
+if(WEBSITE){stageWebsiteEdition(ed);cacheSave();return syncWebsite()}
 if(S.store!=='db'||!S.db){cacheSave()?setStatus('local'):setStatus('error');return}
 S.pending.add(ed.id);cacheSave();
 if(navigator.onLine===false){setStatus('offline');return}
@@ -967,6 +1074,7 @@ if(other)toast('Ezt a hónapot közben máshonnan is módosították.');
 if(S.pending.size)flushPending();else if(!recent)setStatus('ok');
 }
 async function initStore(){
+if(WEBSITE){await initWebsite();return}
 const c=cacheLoad();
 if(c&&c.editions){Object.keys(c.editions).forEach(id=>{try{S.editions[id]=normalize(c.editions[id],id)}catch(e){}});(c.pending||[]).forEach(id=>{if(S.editions[id])S.pending.add(id)})}
 const db=HOSTED?await useCap('db'):null;
@@ -988,6 +1096,13 @@ function createEdition(id,mode){const ed=makeEdition(id,mode,S.ed);S.editions[id
 async function deleteEdition(){
 const id=S.curId;if(!id||S.deleting)return;clearTimeout(saveTimer);saveTimer=0;S.deleting=true;
 try{
+if(WEBSITE){
+  await websiteFlush;
+  try{
+    if(versions[id])await window.HJ.api(EDITOR_API+'/'+id,{method:'DELETE',body:{revision:versions[id]}});
+  }catch(e){toast(e.message);return}
+  S.pending.delete(id);cacheSave();location.reload();return;
+}
 if(S.store==='db'&&S.db){
 try{await Promise.race([S.db.doc('editions/'+id).delete(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('időtúllépés')),8000))])}
 catch(e){toast('Nem sikerült a felhőből törölni: '+((e&&(e.message||e.code))||'ismeretlen hiba'));return}
@@ -1119,9 +1234,10 @@ toast('Megálló lett: '+stName(s)+(l?'':'. Még nincs vonalon, a borítón add 
 function renderTop(){
 const ids=editionIds();let h='';
 if(ids.length&&S.mode==='ready')h+='<label class="sr" for="edSel">Kiadás</label><select id="edSel">'+ids.map(id=>'<option value="'+id+'"'+(id===S.curId?' selected':'')+'>'+esc(edLabel(id))+'</option>').join('')+'</select><button data-act="new-open">'+ico('plus')+'Új hónap</button>';
+if(WEBSITE&&S.mode==='ready')h+='<label class="btnlike"><input type="file" accept="application/json,.json" class="sr" data-import="1">Mentés betöltése</label>';
 h+='<span class="status" id="status" data-s="'+S.status+'" role="status">'+esc(STATUS[S.status]||'')+'</span>';
 $('#barRight').innerHTML=h;
-$('#tagline').textContent=HOSTED?'Havi hírek metrótérképként, Instagramra':'Offline változat · az adatok ezen a készüléken vannak';
+$('#tagline').textContent=WEBSITE?'Havi térképek és Instagram-tartalmak':HOSTED?'Havi hírek metrótérképként, Instagramra':'Offline változat · az adatok ezen a készüléken vannak';
 }
 function renderTopPanel(){
 const box=$('#topPanel');
@@ -1371,10 +1487,12 @@ h+='<details class="panel" data-key="ai"'+(S.open.ai?' open':'')+'><summary><h2>
 '<label class="chk"><input type="checkbox" id="ai-on" data-bind="ai.on" data-rerender="1"'+(ed.ai.on?' checked':'')+'> Jelzem, hogy a hírek gyűjtésében AI segített</label>'+
 (ed.ai.on?fieldIn('ai-text','ai.text','Szöveg',ed.ai.text,AI_TEXT)+'<div class="field"><span class="lbl">Hol jelenjen meg?</span><div class="seg" role="group" aria-label="AI-jelölés helye">'+[['last','Az utolsó dián'],['all','Minden dián'],['caption','Csak a posztszövegben']].map(x=>'<button data-act="ai-where" data-v="'+x[0]+'" aria-pressed="'+(ed.ai.where===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>'+(ed.ai.where!=='caption'?'<label class="chk"><input type="checkbox" id="ai-cap" data-bind="ai.caption"'+(ed.ai.caption?' checked':'')+'> Az Instagram-szöveg végére is</label>':'')+'<p class="hint">Apró, halvány sor a lábléc alatt. Az új hónapok is megöröklik ezt a beállítást.</p>':'<p class="hint">Egy apró, halvány sor a dia alján, ami nem tereli el a figyelmet a hírekről.</p>')+'</details>';
 h+='<details class="panel" data-key="edition"'+(S.open.edition?' open':'')+'><summary><h2>Kiadás és mentések</h2></summary>'+
-'<div class="row"><button class="primary" data-act="site-send">Küldés a weboldalra</button><button data-act="backup">'+ico('dl')+'Biztonsági mentés</button><label class="btnlike"><input type="file" accept="application/json,.json" class="sr" data-import="1">Mentés betöltése</label></div>'+
-'<p class="hint">A mentésfájl minden hónapot és képet tartalmaz. Ezzel viheted át a munkát a Claude-os és az offline változat között, vagy adhatod át egy társszerkesztőnek.</p>'+
-'<p class="hint">'+(HOSTED?'Valós idejű társszerkesztés: a Claude webes vagy asztali felületén, a Megosztás menüben adj szerkesztési jogot. Ez csak ugyanazon a Claude-szervezeten belül működik, és egyszerre lehetőleg ne szerkesszétek ugyanazt a hónapot.':'Ez az offline változat: az adatok csak ezen a készüléken vannak, ezért időnként készíts mentést.')+'</p>'+
-'<p class="hint">'+esc(edLabel(ed.id))+' törlése nem vonható vissza.</p><div class="row"><button class="danger" data-act="ed-del" data-confirm="Végleg törlöd?">Kiadás törlése</button></div></details>';
+'<div class="row"><button class="primary" data-act="'+(WEBSITE?'site-open':'site-send')+'">'+(WEBSITE?'Közzététel az oldalon':'Küldés a weboldalra')+'</button><button data-act="backup">'+ico('dl')+'Biztonsági mentés</button>'+
+(WEBSITE?'':'<label class="btnlike"><input type="file" accept="application/json,.json" class="sr" data-import="1">Mentés betöltése</label>')+'</div>'+
+'<p class="hint">A mentésfájl tartalmazza a kiadásokat és a hozzájuk elérhető képeket.</p>'+
+(WEBSITE?'<div class="row"><button class="danger" data-act="ed-del" data-confirm="Törlöd a munkapéldányt?">Munkapéldány törlése</button></div>':
+'<p class="hint">'+(HOSTED?'A Claude Megosztás menüjében adhatsz szerkesztési jogot.':'Az adatok ezen a készüléken vannak.')+'</p>'+
+'<p class="hint">'+esc(edLabel(ed.id))+' törlése nem vonható vissza.</p><div class="row"><button class="danger" data-act="ed-del" data-confirm="Végleg törlöd?">Kiadás törlése</button></div>')+'</details>';
 return h;
 }
 function inspLine(sl){
@@ -1541,7 +1659,7 @@ function dataURLToBlob(u){const i=u.indexOf(',');const head=u.slice(5,i);const t
 function exportBackup(){busyRun(async()=>{
 if(saveTimer)await saveNow();
 const eds=clone(S.editions);const images={};
-for(const e of Object.values(eds)){for(const r of allImgRefs(e)){const k=imgKey(r);if(images[k])continue;let blob=null;if(r.lid)blob=await idbGet('img:'+r.lid);else if(r.id){try{const res=await fetch('/_blob/'+r.id);if(res.ok)blob=await res.blob()}catch(e2){}}if(blob)images[k]=await blobToDataURL(blob)}}
+for(const e of Object.values(eds)){for(const r of allImgRefs(e)){const k=imgKey(r);if(images[k])continue;let blob=null;if(r.lid)blob=await idbGet('img:'+r.lid);else if(r.id){const path=remoteImage(r.id);if(path){try{const res=await fetch(path);if(res.ok)blob=await res.blob()}catch(e2){}}}if(blob)images[k]=await blobToDataURL(blob)}}
 const data={app:'hirjarat',v:1,exportedAt:new Date().toISOString(),editions:eds,images};
 await offer('hirjarat-mentes-'+new Date().toISOString().slice(0,10)+'.json',new Blob([JSON.stringify(data)],{type:'application/json'}),'file');
 })}
@@ -1552,13 +1670,23 @@ catch(e){toast('Ez nem a Hírjárat-szerkesztő mentése.')}
 }
 async function applyImport(){
 const d=S.importData;if(!d)return;S.importData=null;renderTopPanel();toast('Betöltés…');
+if(WEBSITE&&saveTimer)await saveNow();
 const map={};
-for(const k of Object.keys(d.images||{})){try{const blob=dataURLToBlob(d.images[k]);const lid=uid('img');await idbPut('img:'+lid,blob);map[k]=lid}catch(e){}}
+let imageErrors=0;
+for(const k of Object.keys(d.images||{})){
+  try{
+    const raw=dataURLToBlob(d.images[k]);
+    const blob=WEBSITE&&(raw.type!=='image/jpeg'||raw.size>MAX_SITE_IMAGE)?(await prepImage(raw)).blob:raw;
+    const lid=uid('img');if(await idbPut('img:'+lid,blob))map[k]=lid;else imageErrors++;
+  }catch(e){imageErrors++}
+}
 let n=0;
-Object.keys(d.editions).forEach(id=>{if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(id))return;let e;try{e=normalize(d.editions[id],id)}catch(x){return}allImgRefs(e).forEach(r=>{const k=imgKey(r);if(map[k]){r.lid=map[k];r.id=''}});e.updatedAt=new Date().toISOString();S.editions[id]=e;if(S.store==='db')S.pending.add(id);n++});
+const imported=[];
+Object.keys(d.editions).forEach(id=>{if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(id))return;let e;try{e=normalize(d.editions[id],id)}catch(x){return}allImgRefs(e).forEach(r=>{const k=imgKey(r);if(map[k]){r.lid=map[k];r.id=''}else if(WEBSITE&&r.lid){r.lid='';imageErrors++}});e.updatedAt=new Date().toISOString();S.editions[id]=e;if(WEBSITE){stageWebsiteEdition(e);imported.push(id)}else if(S.store==='db')S.pending.add(id);n++});
+if(imported.length){S.curId=imported.sort().at(-1);S.slideId=null;S.stationId=null;S.breakingId=null}
 cacheSave();pickCurrent();S.mode=S.ed?'ready':S.mode;S.undo=[];S.redo=[];renderAll();
-if(S.store==='db')flushPending();else setStatus('local');
-toast(n+' hónap betöltve.');
+if(WEBSITE){setStatus('saving');syncWebsite()}else if(S.store==='db')flushPending();else setStatus('local');
+toast(n+' hónap betöltve.'+(imageErrors?' '+imageErrors+' kép nem volt elérhető a mentésből.':''));
 }
 
 // Küldés a weboldalra: a hónap térképét (képek nélkül) tömörítve egy hirjarat.hu-linkbe teszi,
@@ -1586,7 +1714,28 @@ if(w)toast('Megnyitottam a weboldal szerkesztőjét. Ott egy gombbal közzétehe
 else toast('Nem tudtam új lapot nyitni. Használd a lenti Megnyitás vagy Link másolása gombot.');
 renderInspector();
 }
+function websiteActions(){
+const ed=S.ed;
+return '<p class="hint">'+(published.has(ed.id)?'A hónap látható az oldalon. A közzététel frissíti az élő térképet.':'A kiadás munkapéldány. Közzététel után jelenik meg az oldalon.')+'</p>'+
+(websiteConflicts.has(ed.id)?'<p class="warn">Ezt a hónapot máshol is módosították. A helyi változatot biztonsági mentésként letöltheted.</p><div class="row"><button data-act="backup">Biztonsági mentés</button><button data-act="site-reload">Szerverváltozat betöltése</button></div>':
+'<div class="row"><button class="primary" data-act="site-publish" data-confirm="Közzéteszed a térképet?"'+(websitePublishing?' disabled':'')+'>'+(published.has(ed.id)?'Élő térkép frissítése':'Közzététel')+'</button>'+
+(published.has(ed.id)?'<a class="btnlike" href="/?ho='+encodeURIComponent(ed.id)+'" target="_blank" rel="noopener">Élő térkép megnyitása</a>':'')+'</div>');
+}
+async function publishWebsite(){
+if(!WEBSITE||!S.ed||websitePublishing)return;
+const id=S.ed.id;
+websitePublishing=true;renderInspector();
+try{
+  if(saveTimer||!versions[id])await saveNow();
+  else await syncWebsite();
+  if(S.ed?.id!==id||saveTimer||S.pending.has(id)||!versions[id])throw new Error(S.websiteError||'Várd meg a módosítások mentését, majd próbáld újra.');
+  await window.HJ.api(EDITOR_API+'/'+id+'/publish',{method:'POST',body:{revision:versions[id]}});
+  published.add(id);cacheSave();toast('A térkép megjelent a weboldalon.');
+}catch(error){if(error.status===409)websiteConflicts.add(id);toast(error.message)}
+finally{websitePublishing=false;renderInspector()}
+}
 function siteHtml(){
+if(WEBSITE)return '<section class="panel"><h2>Weboldal</h2><div id="website-actions">'+websiteActions()+'</div></section>';
 const ne=(S.issues||[]).filter(x=>x.lvl==='err'&&x.grp==='c').length;
 return '<section class="panel"><h2>A weboldalra</h2><p class="hint">A '+esc(edLabel(S.ed.id))+' térképe a megállókkal, összefoglalókkal és forrásokkal átkerül a hirjarat.hu-ra. Ott még egy gombnyomás a közzététel. A félkész megállók az oldalon nem látszanak, a képek nem kerülnek át.</p>'+
 (ne?'<p class="warn">Előtte érdemes kijavítani: '+ne+' hiba a carouselben.</p>':'')+
@@ -1655,6 +1804,9 @@ case 'start':{const id=thisMonthId();S.ed=null;createEdition(id,d.mode==='sample
 case 'ed-del':deleteEdition();break;
 case 'backup':exportBackup();break;
 case 'site-send':sendToSite();break;
+case 'site-open':S.tab='publish';S.pubView='promo';renderAll();break;
+case 'site-publish':publishWebsite();break;
+case 'site-reload':reloadWebsiteEdition();break;
 case 'import-do':applyImport();break;
 case 'import-cancel':S.importData=null;renderTopPanel();break;
 case 'br-add':addBreaking();break;
@@ -1702,10 +1854,10 @@ const st=e.shiftKey?40:10;const m={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[
 if(m){e.preventDefault();if((S.stationId||S.wpSel)&&coverActive())nudge(m[0],m[1]);else{const v=curView();if(v.z>1.001){v.x+=m[0]*2/v.z;v.y+=m[1]*2/v.z;clampView(v);scheduleDraw()}}}
 }
 });
-window.addEventListener('online',()=>{if(S.store==='db')flushPending()});
-window.addEventListener('offline',()=>{if(S.store==='db')setStatus('offline')});
+window.addEventListener('online',()=>{if(WEBSITE&&S.pending.size)syncWebsite();else if(S.store==='db')flushPending()});
+window.addEventListener('offline',()=>{if(WEBSITE||S.store==='db')setStatus('offline')});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&saveTimer)saveNow()});
-setInterval(()=>{if(S.store==='db'&&S.pending.size&&navigator.onLine!==false)flushPending()},30000);
+setInterval(()=>{if(S.pending.size&&navigator.onLine!==false){if(WEBSITE)syncWebsite();else if(S.store==='db')flushPending()}},30000);
 
 const cv=$('#cv');
 const PTR=new Map();let gest=null;

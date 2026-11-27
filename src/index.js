@@ -3,6 +3,7 @@
 // a napi levélküldést pedig a cron indítja (scheduled).
 
 import { checkComment, checkName } from './szuro.js';
+import { EDITOR_SCHEMA, editorApi } from './szerkeszto.js';
 
 const SESSION_COOKIE = 'hj_session';
 const SESSION_DAYS = 90;
@@ -75,6 +76,7 @@ const SCHEMA = [
     data TEXT NOT NULL,
     published INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL)`,
+  ...EDITOR_SCHEMA,
   `CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL)`,
@@ -603,6 +605,10 @@ async function api(req, env, url) {
   }
 
   // --- havi térképek (a weboldal-szerkesztőből) ---
+  if (path === '/api/admin/editor' || path.startsWith('/api/admin/editor/')) {
+    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    return editorApi(req, env, path, { json, err, readJson, loadMaps, cleanEdition });
+  }
   if (path === '/api/terkep' && method === 'GET') {
     return json(await loadMaps(env, false), 200, { 'cache-control': 'no-cache' });
   }
@@ -1058,7 +1064,7 @@ export default {
       try { return await api(req, env, url); }
       catch (e) { console.error(e && e.stack || e); return err(500, 'Valami hiba történt. Próbáld újra.'); }
     }
-    if (url.pathname === '/szerkeszto.html' || url.pathname === '/kiadas.html') {
+    if (['/szerkeszto', '/szerkeszto.html', '/kiadas', '/kiadas.html'].includes(url.pathname)) {
       if (!env.DB) return new Response('A szerkesztő adatbázisa még nincs beállítva.', {
         status: 503,
         headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
@@ -1073,6 +1079,15 @@ export default {
             headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
           });
         }
+        const asset = await env.ASSETS.fetch(req);
+        const headers = new Headers(asset.headers);
+        headers.set('cache-control', 'no-store');
+        headers.set('x-robots-tag', 'noindex');
+        if (url.pathname.startsWith('/szerkeszto')) {
+          const csp = headers.get('content-security-policy') || PAGE_HEADERS['content-security-policy'];
+          headers.set('content-security-policy', csp.replace("img-src 'self' data:", "img-src 'self' data: blob:") + "; media-src 'self' blob:");
+        }
+        return new Response(asset.body, { status: asset.status, headers });
       } catch (e) {
         console.error('editor access check failed', e && e.message);
         return err(500, 'Nem sikerült ellenőrizni a szerkesztői jogosultságot.');
