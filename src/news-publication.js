@@ -13,9 +13,10 @@ const content = `json_array(json_extract(s.value, '$.name'),
   json_extract(s.value, '$.summary'), json_extract(s.value, '$.source'),
   json_extract(s.value, '$.date'), json_extract(s.value, '$.breaking'))`;
 const stationId = "CAST(json_extract(s.value, '$.id') AS TEXT)";
-const rememberOld = `INSERT OR IGNORE INTO news_publication
+const rememberOld = `INSERT INTO news_publication
   (edition, station, published_at, modified_at, content)
-  SELECT OLD.id, ${stationId}, NULL, NULL, ${content} ${stationSelect('OLD')};`;
+  SELECT OLD.id, ${stationId}, NULL, NULL, ${content} ${stationSelect('OLD')}
+  ON CONFLICT(edition, station) DO NOTHING;`;
 const recordNew = `INSERT INTO news_publication
   (edition, station, published_at, modified_at, content)
   SELECT NEW.id, ${stationId}, NEW.updated_at, NEW.updated_at, ${content} ${stationSelect('NEW')}
