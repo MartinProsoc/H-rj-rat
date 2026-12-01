@@ -21,20 +21,24 @@ const recordNew = `INSERT INTO news_publication
   (edition, station, published_at, modified_at, content)
   SELECT NEW.id, ${stationId}, NEW.updated_at, NEW.updated_at, ${content} ${stationSelect('NEW')}
   ON CONFLICT(edition, station) DO UPDATE SET
-    modified_at = excluded.modified_at, content = excluded.content
+    modified_at = CASE WHEN news_publication.content IS NULL THEN news_publication.modified_at ELSE excluded.modified_at END, content = excluded.content
   WHERE news_publication.content IS NOT excluded.content;`;
 
+// Retain the original date of removed URLs, but not a copy of removed text.
+const forgetRemoved = `UPDATE news_publication SET content = NULL
+  WHERE edition = NEW.id AND content IS NOT NULL AND NOT EXISTS (
+    SELECT 1 ${stationSelect('NEW')} AND ${stationId} = news_publication.station);`;
 export const NEWS_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS news_publication (
     edition TEXT NOT NULL, station TEXT NOT NULL,
-    published_at INTEGER, modified_at INTEGER, content TEXT NOT NULL,
+    published_at INTEGER, modified_at INTEGER, content TEXT,
     PRIMARY KEY (edition, station))`,
   `CREATE TRIGGER IF NOT EXISTS news_publication_insert
     AFTER INSERT ON editions BEGIN ${recordNew} END`,
   `CREATE TRIGGER IF NOT EXISTS news_publication_update
-    AFTER UPDATE OF data, published ON editions BEGIN ${rememberOld} ${recordNew} END`,
+    AFTER UPDATE OF data, published ON editions BEGIN ${rememberOld} ${recordNew} ${forgetRemoved} END`,
   `CREATE TRIGGER IF NOT EXISTS news_publication_delete
-    AFTER DELETE ON editions BEGIN ${rememberOld} END`,
+    AFTER DELETE ON editions BEGIN ${rememberOld} UPDATE news_publication SET content = NULL WHERE edition = OLD.id; END`,
 ];
 
 export const publicationKey = (edition, station) => JSON.stringify([edition, String(station)]);
