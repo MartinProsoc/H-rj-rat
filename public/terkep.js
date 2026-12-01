@@ -27,7 +27,8 @@ function render(data,id,ids){
   $('eyebrow').textContent=real(ed.eyebrow)||'Hírjárat · '+ed.year;
   $('title').textContent=real(ed.title)||(ed.month+' vonalai');
   document.title=$('title').textContent+' · Hírjárat';
-  $('subtitle').textContent=real(ed.subtitle)||'A témák a vonalak, a hírek a megállók.';
+  var subtitle=real(ed.subtitle).replace(/^\s*\d+\s+vonal\s*·\s*(?=\d+\s+megálló)/i,'');
+  $('subtitle').textContent=subtitle||'A témák a vonalak, a hírek a megállók.';
   var badge=real(ed.badge);$('badge').hidden=!badge;$('badge').textContent=badge;
   var info=drawMap(ed,$('map'));
   var lg=$('legend');lg.innerHTML='';

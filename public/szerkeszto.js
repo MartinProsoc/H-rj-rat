@@ -99,6 +99,7 @@ function normalize(o,id){
 const e=clone(o||{});e.id=id||e.id||thisMonthId();
 const defs={eyebrow:'',title:'',badge:'',subtitle:'',handle:'@[FIÓKNÉV]',web:'hirjarat.hu',footLeft:'Forrás minden megállónál',footRight:'Lapozz a megállókért →',month:'',year:'',caption:'',updatedAt:'',savedBy:''};
 Object.keys(defs).forEach(k=>{if(typeof e[k]!=='string')e[k]=defs[k]});
+e.subtitle=e.subtitle.replace(/^\s*\d+\s+vonal\s*·\s*(?=\d+\s+megálló)/i,'');
 if(!e.year)e.year=String(e.id).slice(0,4);
 e.theme=e.theme==='night'?'night':'day';const pr=e.promo&&typeof e.promo==='object'?e.promo:{};e.promo={title:String(pr.title||''),cta:String(pr.cta||'')};const ai=e.ai&&typeof e.ai==='object'?e.ai:{};e.ai={on:!!ai.on,where:['last','all','caption'].includes(ai.where)?ai.where:'last',text:String(ai.text||''),caption:ai.caption!==false};
 e.lines=Array.isArray(e.lines)?e.lines:[];
@@ -307,7 +308,7 @@ if(it.l)drawBadge(ctx,it.l,x,y,48,10,24);
 else{dashedRing(ctx,x+24,y+24,21,4);ctx.beginPath();ctx.arc(x+24,y+24,10,0,PI2);ctx.fillStyle=K.white;ctx.fill();ctx.lineWidth=6;ctx.strokeStyle=K.ink;ctx.stroke()}
 setFont(ctx,600,26,FB);ctx.fillStyle=K.ink;ctx.textBaseline='middle';ctx.fillText(ellipsize(ctx,it.l?(it.l.name||''):'Rendkívüli',cw-62),x+60,y+25);ctx.textBaseline='top'});
 }
-function autoSubtitle(ed){const m=membership(ed);const t=ed.stations.filter(s=>(m[s.id]||[]).length>1).length;return ed.lines.length+' vonal · '+ed.stations.length+' megálló · '+t+' átszállás'}
+function autoSubtitle(ed){const m=membership(ed);const t=ed.stations.filter(s=>(m[s.id]||[]).length>1).length;return ed.stations.length+' megálló · '+t+' átszállás'}
 function markerR(m){return m.length>1?20:12}
 function drawMarker(ctx,ed,s,m,sel){
 const lm=lnMap(ed);const r=markerR(m);

@@ -46,7 +46,7 @@ A **teljes webes térképszerkesztő** a Fiókom oldalról érhető el (`/szerke
 
 A **Kiadások kezelése** felületen (`/kiadas.html`) elrejthető egy közzétett térkép, és továbbra is elérhető az egyszerű megállószerkesztés:
 
-1. **+ Új hónap**: év és hónap, a négy vonal (Politika, Gazdaság, Tudomány, Kultúra) magától létrejön.
+1. Az **Új hónap** gombbal válaszd ki az évet és a hónapot. A felület létrehozza az adott kiadás kezdő vonalait.
 2. **+ Új megálló**: nap, rövid név, vonal (kettő = átszállás), 1–2 mondat, forrás. A térképet az oldal magától rendezi el (a vonalak oszlopok, a megállók időrendben).
 3. **Közzététel**: ettől látszik az oldalon. Ha ez a legújabb hónap, másnap reggel értesítőt kapnak a feliratkozók. A **Visszavonás** elrejti.
 

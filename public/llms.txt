@@ -1,6 +1,6 @@
 # Hírjárat
 
-> Magyar, nonprofit hírforrás: minden hónap fontos hírei egy metrótérképen. A témák a vonalak (H1 Politika, H2 Gazdaság, H3 Tudomány, H4 Kultúra), a hírek a megállók; minden megállónál rövid összefoglaló és a forrás.
+> A Hírjárat magyar, nonprofit hírforrás. A hónap fontos híreit metrótérképen mutatja be. A vonalak kiadásonként változhatnak, a megállóknál pedig rövid összefoglaló és forrás olvasható.
 
 ## Fő oldalak
 
