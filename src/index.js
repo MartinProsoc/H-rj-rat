@@ -4,7 +4,8 @@
 
 import { checkComment, checkName } from './szuro.js';
 import { EDITOR_SCHEMA, editorApi } from './szerkeszto.js';
-import { cardHtml, sitemapXml, articleDocument, archiveHtml } from './seo.js';
+import { cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml } from './seo.js';
+import { NEWS_SCHEMA, loadNewsPublication } from './news-publication.js';
 
 const SESSION_COOKIE = 'hj_session';
 const SESSION_DAYS = 90;
@@ -78,6 +79,7 @@ const SCHEMA = [
     published INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL)`,
   ...EDITOR_SCHEMA,
+  ...NEWS_SCHEMA,
   `CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL)`,
@@ -1095,15 +1097,18 @@ export default {
         return err(500, 'Nem sikerült ellenőrizni a szerkesztői jogosultságot.');
       }
     }
-    if (url.pathname === '/sitemap.xml' || url.pathname.startsWith('/hirek/') || ['/archivum', '/archivum.html'].includes(url.pathname)) {
+    if (['/sitemap.xml', '/sitemap-news.xml'].includes(url.pathname) || url.pathname.startsWith('/hirek/') || ['/archivum', '/archivum.html'].includes(url.pathname)) {
       try {
         const maps = await loadMaps(env, false);
         const origin = (env.SITE_URL || 'https://hirjarat.hu').replace(/\/$/, '');
         if (url.pathname === '/sitemap.xml') return new Response(sitemapXml(maps, origin), {
           headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' },
         });
+        if (url.pathname === '/sitemap-news.xml') return new Response(newsSitemapXml(maps, origin, await loadNewsPublication(env)), {
+          headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' },
+        });
         if (url.pathname.startsWith('/hirek/')) {
-          const article = articleDocument(maps, url.pathname, origin);
+          const article = articleDocument(maps, url.pathname, origin, await loadNewsPublication(env));
           if (!article) return new Response('Ez a hír nem található.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'x-robots-tag': 'noindex' } });
           return new Response(article.html, { headers: { ...PAGE_HEADERS, 'content-type': 'text/html; charset=utf-8' } });
         }
