@@ -5,6 +5,7 @@
 import { checkComment, checkName } from './szuro.js';
 import { EDITOR_SCHEMA, editorApi } from './szerkeszto.js';
 import { cardHtml, sitemapXml, articleDocument, archiveHtml } from './seo.js';
+import { MANUAL_POLICY_SCHEMA, manualMailApi, activeManualMail, manualCounts } from './manual-policy-mail.js';
 
 const SESSION_COOKIE = 'hj_session';
 const SESSION_DAYS = 90;
@@ -78,6 +79,7 @@ const SCHEMA = [
     published INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL)`,
   ...EDITOR_SCHEMA,
+  ...MANUAL_POLICY_SCHEMA,
   `CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL)`,
@@ -177,6 +179,7 @@ async function deleteUser(env, userId) {
     env.DB.prepare('DELETE FROM favorites WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM notified WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM policy_notified WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM manual_policy_sent WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
   ]);
@@ -659,6 +662,17 @@ async function api(req, env, url) {
     return json({ ok: true, to });
   }
 
+  if (path === '/api/admin/manual-policy-mail' && (method === 'GET' || method === 'POST')) {
+    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    return manualMailApi(req, env, {json,err,readJson,render: (m) => manualPolicyMailBody(env,m),sendTest: async (m) => {
+      if (!validEmail(user.email)) return 'A saját fiókodnak nincs érvényes e-mail-címe.';
+      if (await limited(env, 'testmail:' + user.id, 20, 60 * 60000)) return 'Túl sok tesztlevél. Várj egy kicsit.';
+      try { await sendEmail(env,user.email,'[Teszt] '+m.subject,m.text,m.html); }
+      catch(e) { console.error('manual privacy test failed',e&&e.message); return 'Most nem sikerült elküldeni a tesztlevelet.'; }
+      return null;
+    }});
+  }
+
   if (path === '/api/admin/policy' && (method === 'GET' || method === 'POST')) {
     if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
     const p = await syncPolicy(env);
@@ -826,6 +840,42 @@ function policyMailBody(env, m) {
   };
 }
 
+// Kézi adatvédelmi levél: a meglévő márkázott sablon, szabad szöveggel.
+function manualPolicyMailBody(env,m) {
+  const site=env.SITE_URL || 'https://hirjarat.hu';
+  const url=site+'/adatvedelem.html';
+  return {subject:m.subject,text:m.message+'\n\nAdatkezelési tájékoztató: '+url+'\nKapcsolat: support@hirjarat.hu',
+    html:mailRoute({code:'H3',color:'#3F9C2C',title:m.title,paragraphs:m.message.split(/\r?\n/).filter(Boolean),
+      after:['Kérdés esetén: support@hirjarat.hu'],button:{url,label:'Az adatkezelési tájékoztató elolvasása'}})};
+}
+async function notifyManualPolicy(env,budget) {
+  const campaign=await activeManualMail(env.DB);
+  if(!campaign||!campaign.approved_at)return;
+  const finish=async()=>{
+    const counts=await manualCounts(env.DB,campaign);
+    if(counts.sent>=counts.recipients)await env.DB.batch([
+      env.DB.prepare('UPDATE manual_policy_mail SET completed_at=? WHERE id=? AND completed_at IS NULL').bind(now(),campaign.id),
+      env.DB.prepare('DELETE FROM manual_policy_sent WHERE campaign=?').bind(campaign.id),
+    ]);
+  };
+  if(!canSend(env,budget)){await finish();return;}
+  const {results}=await env.DB.prepare(
+    'SELECT id,email FROM users WHERE email IS NOT NULL AND created_at <= ? AND id NOT IN (SELECT user_id FROM manual_policy_sent WHERE campaign=?) ORDER BY created_at,id LIMIT ?'
+  ).bind(campaign.approved_at,campaign.id,budget.total).all();
+  const mail=manualPolicyMailBody(env,campaign);
+  for(const u of results){
+    if(!canSend(env,budget))break;
+    // A törölt fiók a lekérés után sem kaphat új értesítőt.
+    const active=await env.DB.prepare('SELECT email FROM users WHERE id=? AND email IS NOT NULL').bind(u.id).first();
+    if(!active)continue;
+    try{
+      await sendFromBudget(env,budget,active.email,mail.subject,mail.text,mail.html);
+      await env.DB.prepare('INSERT OR IGNORE INTO manual_policy_sent(campaign,user_id) SELECT ?,id FROM users WHERE id=?').bind(campaign.id,u.id).run();
+    }catch(e){console.error('manual privacy mail failed',e&&e.message);break;}
+  }
+  await finish();
+}
+
 // A levél csak akkor megy ki, ha a szerkesztő a Moderálás oldalon jóváhagyta.
 async function notifyPolicyChange(env, budget) {
   const p = await syncPolicy(env);
@@ -850,6 +900,7 @@ async function notifyPolicyChange(env, budget) {
 async function dailyMail(env) {
   const budget = mailBudget(env);
   await notifyPolicyChange(env, budget);
+  await notifyManualPolicy(env, budget);
   await cleanupInactive(env, budget);
   await notifyNewEdition(env, budget);
 }
