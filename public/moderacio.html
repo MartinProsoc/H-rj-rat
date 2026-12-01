@@ -43,6 +43,26 @@
       <iframe class="mailpreview" id="policyPreview" title="A levél előnézete" sandbox="allow-same-origin"></iframe>
     </div>
   </section>
+  <section id="manualPolicy" hidden>
+    <h2>Saját adatvédelmi körlevél</h2>
+    <div class="card">
+      <p class="hint">A tájékoztató verziójától független, kézzel írt adatkezelési értesítő. Csak az adatkezeléssel kapcsolatos szükséges tájékoztatásra használható, nem reklámra. Jóváhagyásig nem megy ki levél.</p>
+      <button class="btn" type="button" id="mpNew">Új körlevél írása</button>
+      <p class="hint" id="mpState" role="status"></p>
+      <form class="stack mailedit" id="mpForm" hidden>
+        <label>Tárgy<input id="mpSubject" maxlength="150" required></label>
+        <label>Cím a levélben<input id="mpTitle" maxlength="150" required></label>
+        <label>Levél szövege<textarea id="mpMessage" rows="10" maxlength="8000" required placeholder="Írd ide a saját adatkezelési tájékoztatásodat…"></textarea></label>
+        <p class="hint">A Hírjárat sablonját, az adatkezelési tájékoztató linkjét és a kapcsolati címet a rendszer hozzáadja.</p>
+        <div class="row"><button class="btn" type="submit" id="mpSave">Piszkozat mentése és előnézet</button><button class="btn ghost" type="button" id="mpDiscard">Piszkozat törlése</button></div>
+      </form>
+      <div id="mpPreviewBox" hidden>
+        <p class="hint">A mentett levél előnézete:</p>
+        <iframe class="mailpreview" id="mpPreview" title="Saját adatvédelmi levél előnézete" sandbox="allow-same-origin"></iframe>
+        <div class="row"><button class="btn ghost" type="button" id="mpTest">Tesztlevél saját címemre</button><button class="btn" type="button" id="mpApprove">Kiküldés jóváhagyása</button></div>
+      </div>
+    </div>
+  </section>
   <section id="testmail" hidden>
     <h2>Tesztlevél</h2>
     <div class="card">

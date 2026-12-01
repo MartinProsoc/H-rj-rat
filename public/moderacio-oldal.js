@@ -103,6 +103,45 @@ function showPolicy(d){
 }
 HJ.api('/api/admin/policy').then(showPolicy,function(){});
 
+// Kézi körlevél: a mentett verzió és a jóváhagyás külön művelet.
+(function(){
+  var $=function(id){return document.getElementById(id)},c=null,dirty=false,busy=false;
+  var endpoint='/api/admin/manual-policy-mail';
+  var fields=['mpSubject','mpTitle','mpMessage'];
+  function controls(){
+    $('mpNew').disabled=busy;
+    $('mpSave').disabled=busy;
+    $('mpDiscard').disabled=busy;
+    $('mpTest').disabled=busy||dirty||!c||!c.message;
+    $('mpApprove').disabled=busy||dirty||!c||!c.message;
+  }
+  function show(d){
+    $('manualPolicy').hidden=false;c=d.campaign;dirty=false;
+    $('mpNew').hidden=!!c;$('mpForm').hidden=!c||!!c.approved_at;
+    $('mpPreviewBox').hidden=!c;
+    $('mpTest').hidden=!c||!!c.approved_at;$('mpApprove').hidden=!c||!!c.approved_at;
+    if(!c){$('mpState').textContent=d.last?'Utolsó befejezett körlevél: '+d.last.subject+' · '+HJ.fmtDate(d.last.completed_at):'Még nincs kézi körlevél.';controls();return}
+    $('mpSubject').value=c.subject;$('mpTitle').value=c.title;$('mpMessage').value=c.message;
+    var prev=$('mpPreview');prev.onload=function(){try{prev.style.height=prev.contentDocument.body.scrollHeight+'px'}catch(e){}};prev.srcdoc=c.preview;
+    $('mpState').textContent=c.approved_at?'Jóváhagyva · '+c.sent+' / '+c.recipients+' fióknak elküldve. A következő napi küldési ciklusban folytatódik.':'Piszkozat · jelenleg '+c.recipients+' e-mail-címmel rendelkező fiók. Jóváhagyás után a következő napi ciklusban indul a küldés.';
+    controls();
+  }
+  function request(action,extra){
+    if(busy)return;busy=true;controls();
+    var body=Object.assign({action:action,id:c&&c.id,revision:c&&c.revision},extra||{});
+    HJ.api(endpoint,{method:'POST',body:body}).then(function(d){
+      if(d.tested)$('mpState').textContent='Tesztlevél elküldve a saját fiókod címére.';else show(d);
+    },function(e){$('mpState').textContent=e.message}).then(function(){busy=false;controls()});
+  }
+  fields.forEach(function(id){$(id).addEventListener('input',function(){dirty=true;controls();$('mpState').textContent='Nem mentett módosítások. Előbb mentsd el a piszkozatot.'})});
+  $('mpNew').onclick=function(){request('create')};
+  $('mpForm').onsubmit=function(e){e.preventDefault();request('save',{mail:{subject:$('mpSubject').value,title:$('mpTitle').value,message:$('mpMessage').value}})};
+  $('mpDiscard').onclick=function(){if(confirm('Törlöd a körlevél piszkozatát?'))request('discard')};
+  $('mpTest').onclick=function(){if(!dirty)request('test')};
+  $('mpApprove').onclick=function(){if(c&&!dirty&&confirm('Jóváhagyod a mentett adatvédelmi körlevelet? A következő napi ciklusban a jóváhagyáskor már regisztrált, e-mail-címmel rendelkező fiókoknak megy ki. Ez nem vonható vissza.'))request('approve',{confirm:true})};
+  HJ.me().then(function(u){if(u&&u.admin)HJ.api(endpoint).then(show,function(e){$('manualPolicy').hidden=false;$('mpNew').disabled=true;$('mpState').textContent=e.message})});
+})();
+
 // Tesztlevél a szerkesztő saját címére, hogy lássa, hogyan néz ki egy levél a postafiókjában.
 var tmState=document.getElementById('testmailState');
 var tmTo=document.getElementById('testmailTo');
