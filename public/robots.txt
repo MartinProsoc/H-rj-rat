@@ -1,4 +1,5 @@
 User-agent: *
+Allow: /api/terkep$
 Disallow: /api/
 Disallow: /fiok.html
 Disallow: /moderacio.html

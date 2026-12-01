@@ -4,6 +4,7 @@
 
 import { checkComment, checkName } from './szuro.js';
 import { EDITOR_SCHEMA, editorApi } from './szerkeszto.js';
+import { cardHtml, sitemapXml, articleDocument, archiveHtml } from './seo.js';
 
 const SESSION_COOKIE = 'hj_session';
 const SESSION_DAYS = 90;
@@ -1040,7 +1041,7 @@ async function homePage(req, env, url) {
   if (!id) return rw.transform(new Response(res.body, { status: res.status, headers }));
   const ed = editions[id];
   const real = (t) => { t = String(t || '').trim(); return t && !t.includes('[') ? t : ''; };
-  const title = `${real(ed.title) || `${ed.month} vonalai`} · Hírjárat`;
+  const title = id === want ? `${ed.year}. ${String(ed.month || '').toLowerCase()} hírei metrótérképen | Hírjárat` : 'Hírjárat – Magyarországi és nemzetközi hírek metrótérképen';
   const day = (s) => { const m = String(s.date || '').match(/(\d+)\.?\s*$/); return m ? +m[1] : 99; };
   const names = visible(ed).sort((a, b) => day(a) - day(b)).slice(0, 3).map((s) => String(s.name).replace(/\s+/g, ' ').trim());
   const desc = `${ed.year}. ${String(ed.month || '').toLowerCase()} hírei metrótérképen: ${names.join(', ')}${visible(ed).length > 3 ? ' és a többi megálló' : ''}.`;
@@ -1048,6 +1049,7 @@ async function homePage(req, env, url) {
   const set = (v) => ({ element(el) { el.setAttribute('content', v); } });
   return rw
     .on('title', { element(el) { el.setInnerContent(title); } })
+    .on('#cards', { element(el) { el.setInnerContent(cardHtml(id, ed), { html: true }); } })
     .on('meta[name="description"]', set(desc))
     .on('meta[property="og:title"]', set(title))
     .on('meta[property="og:description"]', set(desc))
@@ -1091,6 +1093,30 @@ export default {
       } catch (e) {
         console.error('editor access check failed', e && e.message);
         return err(500, 'Nem sikerült ellenőrizni a szerkesztői jogosultságot.');
+      }
+    }
+    if (url.pathname === '/sitemap.xml' || url.pathname.startsWith('/hirek/') || ['/archivum', '/archivum.html'].includes(url.pathname)) {
+      try {
+        const maps = await loadMaps(env, false);
+        const origin = (env.SITE_URL || 'https://hirjarat.hu').replace(/\/$/, '');
+        if (url.pathname === '/sitemap.xml') return new Response(sitemapXml(maps, origin), {
+          headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' },
+        });
+        if (url.pathname.startsWith('/hirek/')) {
+          const article = articleDocument(maps, url.pathname, origin);
+          if (!article) return new Response('Ez a hír nem található.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'x-robots-tag': 'noindex' } });
+          return new Response(article.html, { headers: { ...PAGE_HEADERS, 'content-type': 'text/html; charset=utf-8' } });
+        }
+        const res = await env.ASSETS.fetch(req);
+        if (!res.ok || !(res.headers.get('content-type') || '').includes('text/html')) return res;
+        const headers = new Headers(res.headers);
+        headers.delete('content-length'); headers.delete('etag'); headers.set('cache-control', 'no-cache');
+        const html = archiveHtml(maps);
+        return new HTMLRewriter().on('#archive', { element(el) { if (html) el.setInnerContent(html, { html: true }); } })
+          .transform(new Response(res.body, { status: res.status, headers }));
+      } catch (e) {
+        console.error('SEO view failed', e && e.message);
+        return new Response('Átmenetileg nem elérhető. Próbáld újra később.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '60' } });
       }
     }
     if (url.pathname === '/' || url.pathname === '/index.html') {
