@@ -26,7 +26,7 @@ function render(data,id,ids){
   $('older').hidden=id===ids[0];
   $('eyebrow').textContent=real(ed.eyebrow)||'Hírjárat · '+ed.year;
   $('title').textContent=real(ed.title)||(ed.month+' vonalai');
-  document.title=$('title').textContent+' · Hírjárat';
+  document.title=new URLSearchParams(location.search).get('ho')===id ? ed.year+'. '+String(ed.month||'').toLowerCase()+' hírei metrótérképen | Hírjárat' : 'Hírjárat – Magyarországi és nemzetközi hírek metrótérképen';
   var subtitle=real(ed.subtitle).replace(/^\s*\d+\s+vonal\s*·\s*(?=\d+\s+megálló)/i,'');
   $('subtitle').textContent=subtitle||'A témák a vonalak, a hírek a megállók.';
   var badge=real(ed.badge);$('badge').hidden=!badge;$('badge').textContent=badge;
@@ -49,6 +49,7 @@ function render(data,id,ids){
     if(ls.childNodes.length)c.appendChild(ls);
     var sum=real(s.summary);if(sum)c.appendChild(h('p',null,sum));
     var src=real(s.source);if(src)c.appendChild(sourceLine(src));
+    if(sum&&s.id!=null&&String(s.id)&&String(s.id)!=='.'&&String(s.id)!=='..'){var detail=h('a','more','A hír önálló oldala →');detail.href='/hirek/'+encodeURIComponent(id)+'/'+encodeURIComponent(s.id);var p=h('p');p.appendChild(detail);c.appendChild(p)}
     cards.appendChild(c);
   });
   HJReader.enhance(ed,id,list,info);
