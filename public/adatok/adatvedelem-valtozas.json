@@ -1,10 +1,11 @@
 {
-  "verzio": "2026-11-11-2",
-  "hatalyos": "2026. november 11.",
+  "verzio": "2026-12-01",
+  "hatalyos": "2026. december 1.",
   "valtozasok": [
-    "Leírtuk a hírekkel kapcsolatos hibajelzések kezelését: csak a szerkesztő látja őket, legfeljebb 90 napig tároljuk, fióktörléskor pedig eltávolítjuk őket.",
-    "Leírtuk a böngésző helyi tárolójának használatát az új hírek és a tájékoztatók változásainak jelzéséhez. Ezeket az előzményeket nem küldjük el a szervernek.",
-    "Leírtuk, mi történik az Instagramon küldött üzenetekkel (például hírtippekkel): csak a szerkesztő látja őket, a válaszhoz és a tipp ellenőrzéséhez használjuk, és az ügy lezárása után legfeljebb 1 évig őrizzük meg."
+    "Pontosítottuk, milyen belépési és visszaélés-megelőzési adatok keletkeznek, és hogyan törlődnek.",
+    "Leírtuk a tájékoztatók verziójelzését, a belépés utáni visszatérést és a megosztókártyák kezelését.",
+    "Pontosítottuk a hozzászólások szűrését, a hibajelzések tárolását és az e-mailes értesítések beállításait.",
+    "Frissítettük az adattovábbítási garanciákról és az adatvédelmi kérelmek határidejéről szóló tájékoztatást."
   ],
-  "dokumentumLenyomat": "6dd6e5f23e7707b54983f85b1ab68c973028e7d35ec3fb9ac75642d96978397d"
+  "dokumentumLenyomat": "b18c6789f258e4b6ea62f84b09869e49a74069d5a4877b6cd02e2b6628942f28"
 }
