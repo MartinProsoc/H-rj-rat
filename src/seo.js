@@ -78,10 +78,14 @@ function articleDocument(maps,path,origin,publication=new Map()){
   const json=JSON.stringify(schema).replace(/</g,'\\u003c');
   const related=visibleStations(ed).filter(x=>x!==s&&articlePath(month,x)).slice(0,5).map(x=>`<li><a href="${esc(articlePath(month,x))}">${esc(oneLine(x.name))}</a></li>`).join('');
   return {canonical,html:`<!doctype html>
-<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="hu"><head><meta charset="utf-8">
+<link rel="icon" type="image/png" href="/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(canonical)}">
 <meta property="og:type" content="article"><meta property="og:site_name" content="Hírjárat"><meta property="og:locale" content="hu_HU"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}">${shareImage?`<meta property="og:image" content="${esc(origin+shareImage)}">`: ''}<meta name="twitter:card" content="${shareImage?'summary_large_image':'summary'}">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/egyedi-hirek.css"><script type="application/ld+json">${json}</script></head>
+<link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/egyedi-hirek.css"><script type="application/ld+json">${json}</script></head>
 <body><header class="top"><div class="wrap"><a class="brand" href="/"><span class="roundel" aria-hidden="true">H</span><b>Hírjárat</b></a><nav class="nav"><a href="/">Hírtérkép</a><a href="/archivum">Archívum</a><a href="/rolunk">Rólunk</a></nav></div></header>
 <main class="wrap page"><p class="eyebrow">Hírösszefoglaló · ${esc(monthLabel(ed))}</p><article class="card"><h1>${esc(name)}</h1><p class="hint">Szerző: <a href="/rolunk#szerkesztoseg">Hírjárat</a></p>${publicationTime(p?.published_at,'Közzétéve')}${modified&&(!published||p.modified_at>p.published_at)?publicationTime(p.modified_at,'Tartalmi módosítás'):''}${s.date?`<p class="date">Az esemény dátuma: ${esc(s.date)}</p>`:''}${image?photoHtml({image:s.image,alt:s.imageAlt,caption:s.imageCaption,credit:s.imageCredit,rights:s.imageRights},name,true):''}${blocksHtml(s,name)}${source?`<p class="src">Forrás: ${sourceHtml(source)}</p>`:''}<p><a class="btn" href="${esc(mapUrl)}">${s.individual?'További egyedi hírek →':'Megnyitás a hírtérképen →'}</a></p></article>${related?`<section class="stops"><h2>További hírek ebből a hónapból</h2><ul>${related}</ul></section>`:''}<p><a href="/archivum">Összes havi hír</a></p></main>
 <footer class="foot"><div class="wrap"><span>Hírjárat</span><span><a href="/rolunk#impresszum">Kapcsolat</a> · <a href="/adatvedelem">Adatvédelem</a> · <a href="/feltetelek">Feltételek</a></span></div></footer>${s.individual?'<script src="/cikk-galeria.js" defer></script>':''}</body></html>`};
