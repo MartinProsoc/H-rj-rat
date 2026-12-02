@@ -10,6 +10,8 @@
   color-scheme:dark;
 }}
 *{box-sizing:border-box}
+/* Suppress the browser's rectangular touch overlay; keep keyboard focus indicators. */
+html{-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.55 var(--text)}

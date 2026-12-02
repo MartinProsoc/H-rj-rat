@@ -6,6 +6,8 @@
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#101215;--panel:#191C21;--panel-2:#21252B;--ink:#ECEAE4;--muted:#A4A9B1;--rule:#33373F;--accent:#5BA3EB;--accent-ink:#08131F;--danger:#FF8A80;--draft:#F5A33A;--draft-bg:#2B2116;--draft-ink:#F5A33A;--ok:#7BCF66;--stage:#08090B;--shadow:rgba(0,0,0,.55);color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#101215;--panel:#191C21;--panel-2:#21252B;--ink:#ECEAE4;--muted:#A4A9B1;--rule:#33373F;--accent:#5BA3EB;--accent-ink:#08131F;--danger:#FF8A80;--draft:#F5A33A;--draft-bg:#2B2116;--draft-ink:#F5A33A;--ok:#7BCF66;--stage:#08090B;--shadow:rgba(0,0,0,.55);color-scheme:dark}
 *{box-sizing:border-box}
+/* Suppress the browser's rectangular touch overlay; keep keyboard focus indicators. */
+html{-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
 .app{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:14px 56px;display:flex;flex-direction:column;gap:16px}
 .topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
@@ -32,7 +34,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .ic{display:block;flex:0 0 auto}
 .btnlike{position:relative;font:600 15px/1.1 var(--body);color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:999px;padding:9px 16px;cursor:pointer;min-height:40px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;align-self:flex-start}
 .btnlike:hover{border-color:var(--ink)}
-.btnlike:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.btnlike:focus-visible,label.btnlike:focus-within{outline:3px solid var(--accent);outline-offset:2px}
 @media (pointer:coarse){button,.btnlike{min-height:44px}.iconbtn{width:44px;height:44px;min-height:44px}}
 .status{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
 .status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
