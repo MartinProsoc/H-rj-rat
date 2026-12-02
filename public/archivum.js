@@ -3,7 +3,7 @@
 'use strict';
 var $=function(id){return document.getElementById(id)};
 var M=window.HJMap,h=M.h,real=M.real,codeChip=M.codeChip;
-var list=$('archive'),eds=[];
+var list=$('archive'),eds=[],individual=[];
 
 var visible=function(e){return (e.stations||[]).filter(function(s){return !s.draft&&String(s.name||'').trim()})};
 var day=function(s){var m=String(s.date||'').match(/(\d+)\.?\s*$/);return m?+m[1]:99};
@@ -41,6 +41,9 @@ function show(){
     hits+=st.length;
     list.appendChild(card(x.id,x.ed,st,!!q));
   });
+  var filtered=individual.filter(function(n){return !q||norm([n.name,n.summary,n.source,n.category].join(' ')).indexOf(q)>=0});
+  var grouped={};filtered.forEach(function(n){var parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Budapest',year:'numeric',month:'2-digit'}).formatToParts(new Date(n.publishedAt));var key=parts.find(function(p){return p.type==='year'}).value+'-'+parts.find(function(p){return p.type==='month'}).value;(grouped[key]||(grouped[key]=[])).push(n)});
+  Object.keys(grouped).sort().reverse().forEach(function(key){var li=h('li','card arch'),title=h('h3',null,key+' · Egyedi hírek'),ul=h('ul','archstops');li.appendChild(title);grouped[key].forEach(function(n){var item=h('li'),a=h('a',null,n.name);a.href='/hirek/'+n.month+'/egyedi-'+n.id;item.appendChild(a);ul.appendChild(item)});li.appendChild(ul);list.appendChild(li)});hits+=filtered.length;
   $('qInfo').hidden=!q;
   $('qInfo').textContent=hits?hits+' találat':'';
   if(!list.children.length)list.appendChild(h('li','empty',q?'Nincs ilyen hír az archívumban.':'Még nincs kint térkép. Nézz vissza hamarosan!'));
@@ -54,6 +57,7 @@ load('/api/terkep').catch(function(){return load('/adatok/terkep.json')}).then(f
     return {id:id,ed:all[id],stations:st};
   }).filter(function(x){return x.stations.length});
   show();
+  load('/api/individual-news').then(function(d){individual=d.news||[];show()}).catch(function(){});
   $('q').addEventListener('input',show);
 }).catch(function(){list.innerHTML='';list.appendChild(h('li','empty','Az archívumot most nem sikerült betölteni. Próbáld újra később.'))});
 $('year').textContent=new Date().getFullYear();
