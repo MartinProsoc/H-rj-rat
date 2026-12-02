@@ -6,12 +6,43 @@ export const INDIVIDUAL_SCHEMA=[
 const months=['Január','Február','Március','Április','Május','Június','Július','Augusztus','Szeptember','Október','November','December'];
 const imageId=/^[a-f0-9]{64}$/;
 const txt=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
+export const BLOCK_LIMIT=40, PHOTO_LIMIT=30, GALLERY_LIMIT=10, TEXT_LIMIT=12000;
+function cleanPhoto(v){
+  if(!v||typeof v!=='object'||!imageId.test(v.image||''))return null;
+  return {image:v.image,alt:txt(v.alt,200),caption:txt(v.caption,300),credit:txt(v.credit,300)};
+}
+export function cleanBlocks(raw){
+  if(!Array.isArray(raw)||raw.length>BLOCK_LIMIT)return null;
+  const blocks=[];let photos=0;
+  for(const b of raw){
+    if(!b||typeof b!=='object')return null;
+    if(['text','heading','quote'].includes(b.type)){
+      const limit=b.type==='heading'?180:TEXT_LIMIT;
+      if(typeof b.text!=='string'||b.text.length>limit)return null;
+      const text=b.text.trim();
+      if(text)blocks.push({type:b.type,text,...(b.type==='quote'?{credit:txt(b.credit,300)}:{})});
+    }else if(b.type==='image'){
+      const photo=cleanPhoto(b);if(!photo)return null;
+      photos++;blocks.push({type:'image',...photo});
+    }else if(b.type==='gallery'){
+      if(!Array.isArray(b.images)||b.images.length<1||b.images.length>GALLERY_LIMIT)return null;
+      const images=b.images.map(cleanPhoto);if(images.some(x=>!x))return null;
+      photos+=images.length;blocks.push({type:'gallery',images});
+    }else return null;
+  }
+  if(photos>PHOTO_LIMIT||blockText(blocks).length>TEXT_LIMIT)return null;
+  return blocks;
+}
+export function blockText(blocks){return blocks.filter(b=>['text','heading','quote'].includes(b.type)).map(b=>b.text+(b.type==='quote'&&b.credit?' — '+b.credit:'')).join('\n\n');}
+export function newsImageIds(n){return [...new Set([n.image,...(n.blocks||[]).flatMap(b=>b.type==='image'?[b.image]:b.type==='gallery'?b.images.map(p=>p.image):[])].filter(Boolean))];}
 export function cleanNews(v){
   if(!v||typeof v!=='object')return null;
   const date=txt(v.date,10), d=new Date(date+'T00:00:00Z');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(+d)||d.toISOString().slice(0,10)!==date)return null;
-  return {name:txt(v.name,180),summary:txt(v.summary,12000),source:txt(v.source,2000),date,category:txt(v.category,60),
-    image:imageId.test(v.image||'')?v.image:'',imageAlt:txt(v.imageAlt,200),imageCredit:txt(v.imageCredit,300)};
+  const blocks=v.blocks===undefined?undefined:cleanBlocks(v.blocks);
+  if(blocks===null)return null;
+  return {name:txt(v.name,180),summary:blocks===undefined?txt(v.summary,TEXT_LIMIT):blockText(blocks),source:txt(v.source,2000),date,category:txt(v.category,60),
+    image:imageId.test(v.image||'')?v.image:'',imageAlt:txt(v.imageAlt,200),imageCredit:txt(v.imageCredit,300),imageCaption:txt(v.imageCaption,300),...(blocks===undefined?{}:{blocks})};
 }
 export function readyNews(n){return !!(n&&n.name&&n.summary&&n.source&&!n.summary.includes('['));}
 export function imagePath(id){return imageId.test(id||'')?'/api/news-image/'+id:'';}
@@ -27,7 +58,7 @@ export async function individualApi(req,env,path,{json,err,readJson,admin}){
   if(path==='/api/individual-news'&&method==='GET')return json({news:await listIndividual(env)},200,{'cache-control':'no-cache'});
   const image=path.match(/^\/api\/news-image\/([a-f0-9]{64})$/);
   if(image&&method==='GET'){
-    const row=await db.prepare("SELECT jpeg FROM editor_images WHERE id=? AND EXISTS (SELECT 1 FROM individual_news WHERE live IS NOT NULL AND json_extract(live,'$.image')=?)").bind(image[1],image[1]).first();
+    const row=await db.prepare("SELECT jpeg FROM editor_images WHERE id=? AND EXISTS (SELECT 1 FROM individual_news WHERE live IS NOT NULL AND (json_extract(live,'$.image')=? OR EXISTS (SELECT 1 FROM json_tree(live,'$.blocks') j WHERE j.key='image' AND j.type='text' AND j.value=?)))").bind(image[1],image[1],image[1]).first();
     if(!row)return err(404,'A kép nem található.');
     return new Response(new Uint8Array(row.jpeg),{headers:{'content-type':'image/jpeg','x-content-type-options':'nosniff','cache-control':'no-store'}});
   }
@@ -48,10 +79,14 @@ export async function individualApi(req,env,path,{json,err,readJson,admin}){
     return r.meta.changes?json({ok:true}):err(409,'A hírt közben módosították.');
   }
   const n=cleanNews(body.data);
-  if(!n||!n.name)return err(400,'Adj meg címet és érvényes dátumot.');
+  if(!n||!n.name)return err(400,'Ellenőrizd a címet, dátumot és a blokkokat (max. 40 blokk, 30 tartalmi kép, 10 kép/galéria, 12 000 karakter).');
   if(!['draft','publish','unpublish'].includes(body.action))return err(400,'Ismeretlen művelet.');
   if(body.action==='publish'&&!readyNews(n))return err(400,'A közzétételhez cím, szöveg és forrás szükséges. A szögletes zárójeles helyőrzőket távolítsd el.');
-  if(n.image&&!await db.prepare('SELECT id FROM editor_images WHERE id=?').bind(n.image).first())return err(400,'A kép nem található.');
+  const ids=newsImageIds(n);
+  if(ids.length){
+    const {results}=await db.prepare('SELECT id FROM editor_images WHERE id IN ('+ids.map(()=>'?').join(',')+')').bind(...ids).all();
+    if(results.length!==ids.length)return err(400,'Egy vagy több kép nem található.');
+  }
   const draft=JSON.stringify(n),now=Date.now(),rev=crypto.randomUUID();
   const live=body.action==='publish'?draft:body.action==='unpublish'?null:old?.live??null;
   const pub=body.action==='publish'?(old?.published_at??now):old?.published_at??null;

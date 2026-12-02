@@ -9,7 +9,7 @@ const month=ms=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Budap
 const button=(label,fn)=>{const b=make('button',null,label);b.type='button';b.addEventListener('click',fn);return b};
 const admin=!!$('hj-news-form'),panel=$('hj-news-panel'),sw=$('hj-view-switch');
 if(!panel||!sw)return;
-let loaded=false,items=[],editing=null,busy=false,picture='',dirty=false,loadError=false;
+let loaded=false,items=[],editing=null,busy=false,picture='',dirty=false,loadError=false,blockEditor=null;
 const status=$('hj-news-status'),grid=$('hj-news-grid'),search=$('hj-news-search'),filter=$('hj-news-month'),category=$('hj-news-category');
 const mapNodes=admin?['topPanel','loading','empty','workWrap']:['hero','map','mapHint','legend','filterStatus','megallok','korabbiak','follow'];
 function view(news,update){
@@ -60,9 +60,9 @@ function open(n){
  if(dirty&&!confirm('Elveted a nem mentett módosításokat?'))return;
  const form=$('hj-news-form'),f=form.elements;
  editing=n||null;dirty=false;form.reset();form.hidden=false;
- for(const k of ['name','summary','source','date','category','imageAlt','imageCredit'])f[k].value=n?.[k]||'';
+ for(const k of ['name','source','date','category','imageAlt','imageCredit','imageCaption'])f[k].value=n?.[k]||'';
  if(!n){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Budapest',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());f.date.value=['year','month','day'].map(k=>p.find(x=>x.type===k).value).join('-')}
- picture=n?.image||'';updateImage();
+ picture=n?.image||'';updateImage();blockEditor.open(n);$('hj-block-status').textContent='';
  $('hj-form-title').textContent=n?'Hír szerkesztése':'Új önálló hír';
  $('hj-unpublish').hidden=!n?.published;$('hj-delete').hidden=!n;status.textContent='';
  f.name.focus();form.scrollIntoView({block:'start'});
@@ -82,17 +82,28 @@ if(admin){
    for(const quality of [.84,.65,.45]){const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',quality));if(blob&&blob.size<=1500000)return blob}throw new Error('A képet nem sikerült elég kicsire tömöríteni.')
    }finally{URL.revokeObjectURL(url)}
  }
- function disable(v){busy=v;form.querySelectorAll('button,input,textarea').forEach(e=>e.disabled=v);$('hj-new-news').disabled=v}
+ function disable(v){busy=v;form.querySelectorAll('button,input,textarea').forEach(e=>e.disabled=v);$('hj-new-news').disabled=v;blockEditor?.lock(v)}
+ async function upload(file){
+   if(busy)throw Error('Egy másik feltöltés folyamatban van.');
+   disable(true);status.textContent='Kép feltöltése…';
+   try{const blob=await jpeg(file);const res=await fetch('/api/admin/editor/images',{method:'POST',headers:{'content-type':'image/jpeg'},body:blob});const data=await res.json();if(!res.ok)throw new Error(data.error||'A feltöltés sikertelen.');status.textContent='Kép feltöltve. Mentéskor kerül a hírhez.';return data.id}
+   finally{disable(false)}
+ }
+ blockEditor=window.HJArticleBlocks({upload:async file=>{
+   $('hj-block-status').textContent='Kép feltöltése…';
+   const id=await upload(file);$('hj-block-status').textContent='Kép feltöltve.';return id;
+ },change:()=>{dirty=true},status:t=>{status.textContent=t;$('hj-block-status').textContent=t}});
  f.photo.addEventListener('change',async()=>{
-   const file=f.photo.files[0];if(!file||busy)return;disable(true);status.textContent='Kép feltöltése…';
-   try{const blob=await jpeg(file);const res=await fetch('/api/admin/editor/images',{method:'POST',headers:{'content-type':'image/jpeg'},body:blob});const data=await res.json();if(!res.ok)throw new Error(data.error||'A feltöltés sikertelen.');picture=data.id;dirty=true;updateImage();status.textContent='Kép feltöltve. Mentéskor kerül a hírhez.'}
-   catch(e){status.textContent=e.message}finally{disable(false);f.photo.value=''}
+   const file=f.photo.files[0];if(!file||busy)return;
+   try{picture=await upload(file);dirty=true;updateImage()}
+   catch(e){status.textContent=e.message}finally{f.photo.value=''}
  });
  async function save(action){
    if(busy)return;
    if(action==='unpublish'&&!confirm('Elrejted ezt a hírt a nyilvános oldalról?'))return;
    if(!form.reportValidity())return;
-   const data={};for(const k of ['name','summary','source','date','category','imageAlt','imageCredit'])data[k]=f[k].value;
+   const data={};for(const k of ['name','source','date','category','imageAlt','imageCredit','imageCaption'])data[k]=f[k].value;
+   try{data.blocks=blockEditor.data()}catch(e){status.textContent=e.message;$('hj-block-status').textContent=e.message;return}
    data.image=picture;disable(true);status.textContent='Mentés…';
    try{const response=await HJ.api('/api/admin/individual-news'+(editing?'/'+editing.id:''),{method:editing?'PUT':'POST',body:{data,action,revision:editing?.revision}});
      items=items.filter(n=>n.id!==response.news.id);items.unshift(response.news);editing=response.news;dirty=false;form.hidden=true;options();draw();
