@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {INDIVIDUAL_SCHEMA,cleanNews,readyNews,imagePath,newsImageIds,addIndividualToSeo,individualApi} from '../src/individual-news.js';
+import {INDIVIDUAL_SCHEMA,cleanNews,readyNews,imagePath,newsImageIds,addIndividualToSeo,individualApi,cleanRights,rightsReady,imageRightsErrors,publicNews} from '../src/individual-news.js';
 import {articleDocument,newsSitemapXml,sitemapXml} from '../src/seo.js';
 
 const sample={name:'<Hír>',summary:'Összefoglaló',source:'https://example.com',date:'2026-12-02',category:'Közlekedés',image:'a'.repeat(64)};
@@ -74,13 +74,14 @@ test('inline and gallery images remain private until publication',async()=>{
   const root='/api/admin/individual-news';
   const request=(path,method,body,admin=true)=>individualApi({method},env,path,{admin,json:(data,status=200)=>({data,status}),err:(status,message)=>({status,message}),readJson:async()=>body});
   const getImage=id=>request('/api/news-image/'+id,'GET',null,false);
-  const data={...sample,blocks:[{type:'text',text:'Cikk'},{type:'image',image:b},{type:'gallery',images:[{image:c}]}]};
+  const own={license:'own',confirmed:true};
+  const data={...sample,imageCredit:'Fotós',imageRights:own,blocks:[{type:'text',text:'Cikk'},{type:'image',image:b,credit:'Fotós',rights:own},{type:'gallery',images:[{image:c,credit:'Fotós',rights:own}]}]};
   let r=await request(root,'POST',{action:'draft',data});
   assert.equal(r.status,200);let n=r.data.news,path=root+'/'+n.id;
   for(const id of [sample.image,b,c])assert.equal((await getImage(id)).status,404);
   r=await request(path,'PUT',{action:'publish',data,revision:n.revision});assert.equal(r.status,200);n=r.data.news;
   for(const id of [sample.image,b,c])assert.equal((await getImage(id)).status,200);
-  const draft={...data,blocks:[{type:'text',text:'Új cikk'},{type:'image',image:d}]};
+  const draft={...data,blocks:[{type:'text',text:'Új cikk'},{type:'image',image:d,credit:'Fotós',rights:own}]};
   r=await request(path,'PUT',{action:'draft',data:draft,revision:n.revision});assert.equal(r.status,200);n=r.data.news;
   assert.equal((await getImage(d)).status,404);assert.equal((await getImage(c)).status,200);
   r=await request(path,'PUT',{action:'publish',data:draft,revision:n.revision});assert.equal(r.status,200);n=r.data.news;
@@ -88,4 +89,35 @@ test('inline and gallery images remain private until publication',async()=>{
   r=await request(path,'PUT',{action:'unpublish',data:draft,revision:n.revision});assert.equal(r.status,200);
   assert.equal((await getImage(d)).status,404);
   sql.close();
+});
+
+test('rights validation, attribution and private evidence projection',()=>{
+ const cc=cleanRights({license:'ccby',sourceUrl:'https://example.com/photo',licenseUrl:'javascript:bad',proof:'INTERNAL EVIDENCE',confirmed:true,changes:'Vágás'});
+ assert.equal(cc.licenseUrl,'https://creativecommons.org/licenses/by/4.0/');
+ assert.equal(rightsReady('Fotós',cc),true);
+ assert.equal(rightsReady('',cc),false);
+ assert.equal(rightsReady('Fotós',cleanRights({...cc,confirmed:false})),false);
+ assert.equal(rightsReady('Fotós',cleanRights({...cc,sourceUrl:'javascript:bad'})),false);
+ assert.equal(rightsReady('Fotós',cleanRights({license:'permission',sourceUrl:'https://example.com/photo',confirmed:true})),false);
+ assert.equal(rightsReady('Fotós',cleanRights({license:'other',sourceUrl:'https://example.com/photo',proof:'Engedély',confirmed:true})),false);
+ assert.equal(rightsReady('Fotós',cleanRights({license:'own',confirmed:true})),true);
+ assert.equal(rightsReady('Fotós',cleanRights({license:'__proto__',confirmed:true})),false);
+ const n=cleanNews({...sample,imageCredit:'Fotós',imageRights:cc,blocks:[{type:'text',text:'Cikk'},{type:'image',image:'b'.repeat(64),credit:'Fotós',rights:cc},{type:'gallery',images:[{image:'c'.repeat(64),credit:'Fotós',rights:cc}]}]});
+ assert.deepEqual(imageRightsErrors(n),[]);
+ const pub=publicNews(n);
+ assert.ok(!JSON.stringify(pub).includes('INTERNAL EVIDENCE'));
+ assert.ok(!JSON.stringify(pub).includes('confirmed'));
+ assert.ok(JSON.stringify(n).includes('INTERNAL EVIDENCE'));
+ assert.deepEqual(imageRightsErrors(cleanNews(sample)),['Borítókép']);
+ const p=new Map(),id='12345678-1234-1234-1234-123456789012';
+ const html=articleDocument(addIndividualToSeo({editions:{}},p,[{...pub,id,month:'2026-12',publishedAt:1000,modifiedAt:2000}]),'/hirek/2026-12/egyedi-'+id,'https://hirjarat.hu',p).html;
+ assert.ok(html.includes('https://creativecommons.org/licenses/by/4.0/'));
+ assert.ok(html.includes('https://example.com/photo'));
+ assert.ok(html.includes('Módosítás: Vágás'));
+ assert.ok(!html.includes('INTERNAL EVIDENCE'));
+});
+test('publish rejects unverified images before touching the database',async()=>{
+ const result=await individualApi({method:'POST'},{DB:{}},'/api/admin/individual-news',{admin:true,readJson:async()=>({action:'publish',data:sample}),err:(status,message)=>({status,message})});
+ assert.equal(result.status,400);
+ assert.match(result.message,/Borítókép/);
 });
