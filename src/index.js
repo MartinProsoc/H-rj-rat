@@ -6,6 +6,7 @@ import { checkComment, checkName } from './szuro.js';
 import { EDITOR_SCHEMA, editorApi } from './szerkeszto.js';
 import { cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml } from './seo.js';
 import { NEWS_SCHEMA, loadNewsPublication } from './news-publication.js';
+import { INDIVIDUAL_SCHEMA, individualApi, listIndividual, addIndividualToSeo } from './individual-news.js';
 import { MANUAL_POLICY_SCHEMA, manualMailApi, activeManualMail, manualCounts } from './manual-policy-mail.js';
 
 const SESSION_COOKIE = 'hj_session';
@@ -81,6 +82,7 @@ const SCHEMA = [
     updated_at INTEGER NOT NULL)`,
   ...EDITOR_SCHEMA,
   ...NEWS_SCHEMA,
+  ...INDIVIDUAL_SCHEMA,
   ...MANUAL_POLICY_SCHEMA,
   `CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
@@ -608,6 +610,10 @@ async function api(req, env, url) {
       env.DB.prepare('DELETE FROM reports WHERE comment_id = ?').bind(+m[1]),
     ]);
     return json({ ok: true });
+  }
+
+  if (path === '/api/individual-news' || path.startsWith('/api/news-image/') || path === '/api/admin/individual-news' || path.startsWith('/api/admin/individual-news/')) {
+    return individualApi(req, env, path, { json, err, readJson, admin: isAdmin(env, user) });
   }
 
   // --- havi térképek (a weboldal-szerkesztőből) ---
@@ -1150,16 +1156,18 @@ export default {
     }
     if (['/sitemap.xml', '/sitemap-news.xml'].includes(url.pathname) || url.pathname.startsWith('/hirek/') || ['/archivum', '/archivum.html'].includes(url.pathname)) {
       try {
-        const maps = await loadMaps(env, false);
+        const mapData = await loadMaps(env, false);
+        const publication = await loadNewsPublication(env);
+        const maps = addIndividualToSeo(mapData, publication, await listIndividual(env));
         const origin = (env.SITE_URL || 'https://hirjarat.hu').replace(/\/$/, '');
         if (url.pathname === '/sitemap.xml') return new Response(sitemapXml(maps, origin), {
           headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' },
         });
-        if (url.pathname === '/sitemap-news.xml') return new Response(newsSitemapXml(maps, origin, await loadNewsPublication(env)), {
+        if (url.pathname === '/sitemap-news.xml') return new Response(newsSitemapXml(maps, origin, publication), {
           headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' },
         });
         if (url.pathname.startsWith('/hirek/')) {
-          const article = articleDocument(maps, url.pathname, origin, await loadNewsPublication(env));
+          const article = articleDocument(maps, url.pathname, origin, publication);
           if (!article) return new Response('Ez a hír nem található.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'x-robots-tag': 'noindex' } });
           return new Response(article.html, { headers: { ...PAGE_HEADERS, 'content-type': 'text/html; charset=utf-8' } });
         }
