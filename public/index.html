@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="/olvasas.css">
+<link rel="stylesheet" href="/egyedi-hirek.css">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -39,7 +40,8 @@
 </div></header>
 
 <main class="wrap">
-  <section class="hero">
+<div id="hj-view-switch" class="hj-switch" data-view="map" role="group" aria-label="Hírnézet"><button type="button" aria-pressed="true">Hírtérkép</button><button type="button" aria-pressed="false">Egyedi hírek</button></div><section id="hj-news-panel" class="hj-news-panel" hidden><div class="hj-news-head"><div><p class="eyebrow">Hírjárat · Folyamatosan</p><h1>Egyedi hírek</h1><p>A havi térképtől független hírek, a legújabbtól kezdve.</p></div></div><div class="hj-news-actions"><input id="hj-news-search" class="hj-news-search" type="search" aria-label="Keresés a hírekben" placeholder="Keresés a hírekben"><select id="hj-news-month" aria-label="Közzététel hónapja"><option value="">Minden hónap</option></select><select id="hj-news-category" aria-label="Téma"><option value="">Minden téma</option></select></div><p id="hj-news-status" class="hj-news-status" role="status"></p><div id="hj-news-grid" class="hj-news-grid"></div></section>
+  <section class="hero" id="hero">
     <p class="eyebrow" id="eyebrow">Hírjárat</p>
     <h1 id="title">A hónap hírei metrótérképen</h1>
     <p id="subtitle">A témák a vonalak, a hírek a megállók.</p>
@@ -110,5 +112,6 @@
 <script src="/olvasas.js"></script>
 <script src="/terkep.js"></script>
 <script src="/terkep-nagyito.js"></script>
+<script src="/egyedi-hirek.js"></script>
 </body>
 </html>
