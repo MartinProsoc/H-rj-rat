@@ -118,7 +118,7 @@ function buildSocial(edition,s,saved,comments){
     var head=h('p','cmeta');head.appendChild(h('b',null,c.name));head.appendChild(document.createTextNode(' · '+HJ.fmtDate(c.createdAt)));
     li.appendChild(head);li.appendChild(h('p','cbody',c.body));
     var acts=h('p','cacts');
-    if(c.mine||(social.user&&social.user.admin)){
+    if(c.mine||(social.user&&social.user.canModerate)){
       var del=h('button','linkbtn','Törlés');del.type='button';
       del.addEventListener('click',function(){if(!confirm('Biztosan törlöd ezt a hozzászólást?'))return;HJ.api('/api/comments/'+c.id,{method:'DELETE'}).then(function(){li.remove();count()},function(e){alert(e.message)})});
       acts.appendChild(del);
