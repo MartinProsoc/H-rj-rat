@@ -28,7 +28,7 @@ export async function accessApi(req,env,url,user,{isAdmin,json,err,readJson}){
     const sql="SELECT u.id,u.name,u.email,u.created_at,COALESCE(a.role,'reader') AS role,COALESCE(a.blocked_until,0) AS blocked_until,COALESCE(a.reason,'') AS reason,a.revision FROM users u LEFT JOIN account_access a ON a.user_id=u.id WHERE (u.name LIKE ? ESCAPE '\\' OR u.id=?"+(admin?" OR u.email LIKE ? ESCAPE '\\'":"")+") ORDER BY u.created_at DESC,u.id LIMIT 51 OFFSET ?";
     const args=admin?[term,q,term,Math.floor(offset)]:[term,q,Math.floor(offset)];
     const {results}=await db.prepare(sql).bind(...args).all();
-    return json({accounts:results.slice(0,50).map(u=>({id:u.id,name:u.name,...(admin?{email:u.email}:{}),role:isAdmin(env,u)?'admin':u.role,blockedUntil:u.blocked_until,reason:u.reason,revision:u.revision,manageable:canManageTarget(user,u,admin,isAdmin(env,u))})),more:results.length>50});
+    return json({accounts:results.slice(0,50).map(u=>({id:u.id,name:u.name,...(admin?{email:u.email}:{}),role:isAdmin(env,u)?'admin':u.role,blockedUntil:u.blocked_until,reason:(admin||u.role==='reader')?u.reason:'',revision:u.revision,manageable:canManageTarget(user,u,admin,isAdmin(env,u))})),more:results.length>50});
   }
   if(path===root+'/settings'&&method==='GET'){
     const r=await db.prepare("SELECT value FROM settings WHERE key='comments_preapprove'").first();
