@@ -8,7 +8,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/", "/index.html", "/sitemap.xml", "/sitemap-news.xml", "/hirek/*", "/archivum", "/archivum.html", "/szerkeszto", "/szerkeszto.html", "/kiadas", "/kiadas.html"]
+    "run_worker_first": ["/api/*", "/", "/index.html", "/sitemap.xml", "/sitemap-news.xml", "/hirek/*", "/archivum", "/archivum.html", "/szerkeszto", "/szerkeszto.html", "/kiadas", "/kiadas.html", "/moderacio", "/moderacio.html"]
   },
   // Levélküldés a Cloudflare-rel (Workers Paid csomag kell hozzá). Ha nem működik, a kód a Resendet használja.
   "send_email": [

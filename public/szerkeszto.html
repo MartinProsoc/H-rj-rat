@@ -150,12 +150,14 @@ details.panel:not([open]){gap:0}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 
+<link rel="stylesheet" href="/egyedi-hirek.css">
 <div class="app">
 <header class="topbar">
 <div class="brand"><span class="roundel" aria-hidden="true">H</span><div><h1>Hírjárat-szerkesztő</h1><p class="tag" id="tagline">Havi hírek metrótérképként, Instagramra</p></div></div>
 <nav class="row" aria-label="Adminisztráció"><a class="btnlike" href="/">Hírjárat</a><a class="btnlike" href="/kiadas.html">Kiadások kezelése</a></nav>
 <div class="bar-right" id="barRight"></div>
 </header>
+<div id="hj-view-switch" class="hj-switch" data-view="map" role="group" aria-label="Hírnézet"><button type="button" aria-pressed="true">Hírtérkép</button><button type="button" aria-pressed="false">Egyedi hírek</button></div><section id="hj-news-panel" class="hj-news-panel" hidden><div class="hj-news-head"><div><h2>Egyedi hírek kezelése</h2><p>Önálló publikálás, a havi térkép módosítása nélkül.</p></div><button id="hj-new-news" type="button" class="primary">+ Új hír</button></div><p id="hj-news-status" class="hj-news-status" role="status"></p><form id="hj-news-form" class="hj-news-form" hidden><h2 id="hj-form-title">Új hír</h2><label>Cím<input name="name" required maxlength="180"></label><div class="hj-news-fields"><label>Esemény dátuma<input type="date" name="date" required></label><label>Téma (válassz vagy írj be sajátot)<input name="category" list="hj-category-options" maxlength="60"><datalist id="hj-category-options"><option value="Politika"><option value="Gazdaság"><option value="Tudomány"><option value="Kultúra"><option value="Közlekedés"><option value="Belföld"><option value="Külföld"><option value="Sport"><option value="Technológia"><option value="Egyéb"></datalist></label></div><label>Hír szövege<textarea name="summary" maxlength="12000" rows="8"></textarea></label><label>Forrás / hivatkozás<textarea name="source" maxlength="2000" rows="2"></textarea></label><label>Kép (opcionális, csak felhasználható kép)<input name="photo" type="file" accept="image/*"></label><div class="hj-news-actions"><img id="hj-image-preview" alt="Kép előnézete" hidden><button type="button" id="hj-remove-image" hidden>Kép eltávolítása</button></div><div class="hj-news-fields"><label>Kép alternatív szövege<input name="imageAlt" maxlength="200"></label><label>Kép forrása / szerzője<input name="imageCredit" maxlength="300"></label></div><p class="hint">A piszkozat mentése nem módosítja a már közzétett változatot.</p><div class="hj-news-actions"><button type="submit" class="primary" value="publish">Közzététel</button><button type="submit" value="draft">Piszkozat mentése</button><button type="button" id="hj-unpublish">Elrejtés</button><button type="button" id="hj-delete" class="danger">Törlés</button><button type="button" id="hj-cancel">Mégse</button></div></form><div class="hj-news-actions"><input id="hj-news-search" class="hj-news-search" type="search" aria-label="Keresés a hírekben" placeholder="Keresés a hírekben"><select id="hj-news-month" aria-label="Közzététel hónapja"><option value="">Minden hónap</option></select><select id="hj-news-category" aria-label="Téma"><option value="">Minden téma</option></select></div><div id="hj-news-grid" class="hj-news-grid"></div></section>
 <div id="topPanel" hidden></div>
 <div id="loading" class="center"><p class="hint">Kiadások betöltése…</p></div>
 <div id="empty" class="center" hidden>
@@ -188,4 +190,5 @@ details.panel:not([open]){gap:0}
 
 <script src="/fiok.js"></script>
 <script src="/szerkeszto.js"></script>
+<script src="/egyedi-hirek.js"></script>
 </body></html>

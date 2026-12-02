@@ -6,6 +6,8 @@ import { checkComment, checkName } from './szuro.js';
 import { EDITOR_SCHEMA, editorApi } from './szerkeszto.js';
 import { cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml } from './seo.js';
 import { NEWS_SCHEMA, loadNewsPublication } from './news-publication.js';
+import { INDIVIDUAL_SCHEMA, individualApi, listIndividual, addIndividualToSeo } from './individual-news.js';
+import { ACCESS_SCHEMA, accessUser, accessApi, isBlocked, blockedMessage, canEdit, canModerate } from './account-access.js';
 import { MANUAL_POLICY_SCHEMA, manualMailApi, activeManualMail, manualCounts } from './manual-policy-mail.js';
 
 const SESSION_COOKIE = 'hj_session';
@@ -81,6 +83,8 @@ const SCHEMA = [
     updated_at INTEGER NOT NULL)`,
   ...EDITOR_SCHEMA,
   ...NEWS_SCHEMA,
+  ...INDIVIDUAL_SCHEMA,
+  ...ACCESS_SCHEMA,
   ...MANUAL_POLICY_SCHEMA,
   `CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
@@ -149,9 +153,11 @@ async function currentUser(req, env) {
   const token = getCookie(req, SESSION_COOKIE);
   if (!token) return null;
   const id = await sha256(token);
-  const user = await env.DB.prepare(
+  const rawUser = await env.DB.prepare(
     'SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?'
   ).bind(id, now()).first();
+  const user = await accessUser(env, rawUser);
+  if (isBlocked(user) && !isAdmin(env, user)) return null;
   // Naponta egyszer feljegyezzük, hogy használja a fiókot; ezzel a törlési figyelmeztetés is lekerül.
   if (user && (!user.last_seen || user.last_seen < now() - 86400000 || user.warned_at)) {
     await env.DB.prepare('UPDATE users SET last_seen = ?, warned_at = NULL WHERE id = ?').bind(now(), user.id).run();
@@ -161,10 +167,10 @@ async function currentUser(req, env) {
 
 async function listComments(env, edition, user) {
   const { results } = await env.DB.prepare(
-    `SELECT c.id, c.station, c.body, c.created_at, c.user_id, u.name FROM comments c JOIN users u ON u.id = c.user_id
+    `SELECT c.id, c.station, c.body, c.created_at, c.user_id, u.name, u.email, a.role FROM comments c JOIN users u ON u.id = c.user_id LEFT JOIN account_access a ON a.user_id=u.id
      WHERE c.edition = ? AND c.hidden = 0 ORDER BY c.created_at ASC LIMIT 2000`
   ).bind(edition).all();
-  return results.map((c) => ({ id: c.id, station: c.station, body: c.body, createdAt: c.created_at, name: c.name, mine: !!user && c.user_id === user.id }));
+  return results.map((c) => ({ id: c.id, station: c.station, body: c.body, createdAt: c.created_at, name: c.name, role: isAdmin(env,c)?'admin':c.role||'reader', mine: !!user && c.user_id === user.id }));
 }
 
 async function listFavorites(env, user) {
@@ -183,6 +189,8 @@ async function deleteUser(env, userId) {
     env.DB.prepare('DELETE FROM policy_notified WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM manual_policy_sent WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM account_access WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM account_access_log WHERE target = ? OR actor = ?').bind(userId,userId),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
   ]);
 }
@@ -195,7 +203,7 @@ async function startSession(env, userId) {
 }
 
 function publicUser(env, u) {
-  return u ? { id: u.id, name: u.name, email: u.email, notify: !!u.notify, google: !!u.google_sub, admin: isAdmin(env, u) } : null;
+  return u ? { id: u.id, name: u.name, email: u.email, notify: !!u.notify, google: !!u.google_sub, admin: isAdmin(env, u), role: isAdmin(env,u)?'admin':u.role||'reader', canEdit: canEdit(u,isAdmin(env,u)), canModerate: canModerate(u,isAdmin(env,u)) } : null;
 }
 
 // Levélküldés: először a Cloudflare (EMAIL kötés, nincs napi korlátja, de a Workers Paid csomag kell hozzá),
@@ -408,7 +416,8 @@ async function api(req, env, url) {
     const row = await env.DB.prepare('SELECT * FROM login_tokens WHERE id = ?').bind(id).first();
     await env.DB.prepare('DELETE FROM login_tokens WHERE id = ? OR expires_at < ?').bind(id, now()).run();
     if (!row || row.expires_at < now()) return err(410, 'Ez a belépő link lejárt vagy már felhasználták. Kérj egy újat.');
-    const user = await upsertUser(env, { email: row.email });
+    const user = await accessUser(env, await upsertUser(env, { email: row.email }));
+    if (isBlocked(user) && !isAdmin(env,user)) return err(403, blockedMessage(user));
     return json({ ok: true }, 200, { 'set-cookie': await startSession(env, user.id) });
   }
 
@@ -446,7 +455,8 @@ async function api(req, env, url) {
     if (!infoRes.ok) return redirect('/belepes.html?hiba=google', { 'set-cookie': clear });
     const info = await infoRes.json();
     const email = info.email && info.email_verified ? String(info.email).toLowerCase() : null;
-    const user = await upsertUser(env, { email, googleSub: String(info.sub), name: info.given_name || info.name });
+    const user = await accessUser(env, await upsertUser(env, { email, googleSub: String(info.sub), name: info.given_name || info.name }));
+    if (isBlocked(user) && !isAdmin(env,user)) return redirect('/belepes.html?hiba=tiltott', { 'set-cookie': clear });
     const headers = new Headers({ location: '/fiok.html', 'cache-control': 'no-store' });
     headers.append('set-cookie', clear);
     headers.append('set-cookie', await startSession(env, user.id));
@@ -472,6 +482,8 @@ async function api(req, env, url) {
   }
 
   const user = await currentUser(req, env);
+
+  if (path === '/api/admin/accounts' || path.startsWith('/api/admin/accounts/')) return accessApi(req,env,url,user,{isAdmin,json,err,readJson});
 
   // --- saját fiók ---
   if (path === '/api/me' && method === 'GET') return json({ user: publicUser(env, user) });
@@ -512,11 +524,12 @@ async function api(req, env, url) {
     if (text.length > COMMENT_MAX) return err(400, `Legfeljebb ${COMMENT_MAX} karakter lehet.`);
     if (await limited(env, 'comment:' + user.id, 10, 60 * 60000)) return err(429, 'Most túl sokat írtál. Próbáld újra egy kicsit később.');
     // A szűrőn fennakadt hozzászólás rejtve mentődik, és a szerkesztő dönt róla a Moderálás oldalon.
-    const flagged = isAdmin(env, user) ? '' : checkComment(text);
+    const approval = await env.DB.prepare("SELECT value FROM settings WHERE key='comments_preapprove'").first();
+    const flagged = isAdmin(env, user) ? '' : checkComment(text) || (approval?.value === '1' ? 'Előzetes jóváhagyás' : '');
     const r = await env.DB.prepare('INSERT INTO comments (edition, station, user_id, body, hidden, flagged, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at')
       .bind(body.edition, body.station, user.id, text, flagged ? 1 : 0, flagged || null, now()).first();
     if (flagged) return json({ pending: true, message: 'Köszönjük! A hozzászólásod a szerkesztő jóváhagyása után jelenik meg.' }, 202);
-    return json({ comment: { id: r.id, station: body.station, body: text, createdAt: r.created_at, name: user.name, mine: true } }, 201);
+    return json({ comment: { id: r.id, station: body.station, body: text, createdAt: r.created_at, name: user.name, role: isAdmin(env,user)?'admin':user.role||'reader', mine: true } }, 201);
   }
 
   let m = path.match(/^\/api\/comments\/(\d+)$/);
@@ -524,7 +537,7 @@ async function api(req, env, url) {
     if (!user) return err(401, 'Ehhez be kell lépned.');
     const c = await env.DB.prepare('SELECT * FROM comments WHERE id = ?').bind(+m[1]).first();
     if (!c) return err(404, 'Nincs ilyen hozzászólás.');
-    if (c.user_id !== user.id && !isAdmin(env, user)) return err(403, 'Ezt nem törölheted.');
+    if (c.user_id !== user.id && !canModerate(user,isAdmin(env,user))) return err(403, 'Ezt nem törölheted.');
     await env.DB.batch([
       env.DB.prepare('DELETE FROM reports WHERE comment_id = ?').bind(c.id),
       env.DB.prepare('DELETE FROM comments WHERE id = ?').bind(c.id),
@@ -576,32 +589,33 @@ async function api(req, env, url) {
     return json({ ok: true });
   }
   if (path === '/api/admin/news-reports' && method === 'GET') {
-    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    if (!(canEdit(user,isAdmin(env,user)) || canModerate(user,isAdmin(env,user)))) return err(403, 'Nincs jogosultságod.');
     const { results } = await env.DB.prepare('SELECT id, edition, station, body, created_at FROM news_reports WHERE resolved = 0 ORDER BY created_at DESC LIMIT 200').all();
     return json({ reports: results });
   }
   if (path === '/api/admin/news-reports' && method === 'PATCH') {
-    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    if (!(canEdit(user,isAdmin(env,user)) || canModerate(user,isAdmin(env,user)))) return err(403, 'Nincs jogosultságod.');
     const body = await readJson(req) || {};
     if (!Number.isSafeInteger(body.id) || body.id < 1) return err(400, 'Hibás jelzés.');
     await env.DB.prepare('UPDATE news_reports SET resolved = 1 WHERE id = ?').bind(body.id).run();
     return json({ ok: true });
   }
   if (path === '/api/admin/comments' && method === 'GET') {
-    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    if (!canModerate(user,isAdmin(env,user))) return err(403, 'Nincs jogosultságod.');
     const { results } = await env.DB.prepare(
-      `SELECT c.id, c.edition, c.station, c.body, c.hidden, c.flagged, c.created_at, u.name, u.email,
+      `SELECT c.id, c.edition, c.station, c.body, c.hidden, c.flagged, c.created_at, c.user_id, u.name, u.email,
         (SELECT COUNT(*) FROM reports r WHERE r.comment_id = c.id) AS reports
        FROM comments c JOIN users u ON u.id = c.user_id
        ORDER BY (c.flagged IS NOT NULL) DESC, reports DESC, c.created_at DESC LIMIT 200`
     ).all();
-    return json({ comments: results.map((c) => ({ id: c.id, edition: c.edition, station: c.station, body: c.body, hidden: !!c.hidden, flagged: c.flagged || '', createdAt: c.created_at, name: c.name, email: c.email, reports: c.reports })) });
+    return json({ comments: results.map((c) => ({ id: c.id, edition: c.edition, station: c.station, body: c.body, hidden: !!c.hidden, flagged: c.flagged || '', createdAt: c.created_at, name: c.name, userId: c.user_id, email: isAdmin(env,user)?c.email:null, reports: c.reports })) });
   }
 
   m = path.match(/^\/api\/admin\/comments\/(\d+)$/);
   if (m && method === 'PATCH') {
-    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    if (!canModerate(user,isAdmin(env,user))) return err(403, 'Nincs jogosultságod.');
     const body = await readJson(req) || {};
+    if(typeof body.hidden!=='boolean') return err(400,'Hibás állapot.');
     await env.DB.batch([
       // A szerkesztő döntése után a szűrő jelzése lekerül.
       env.DB.prepare('UPDATE comments SET hidden = ?, flagged = NULL WHERE id = ?').bind(body.hidden ? 1 : 0, +m[1]),
@@ -610,16 +624,20 @@ async function api(req, env, url) {
     return json({ ok: true });
   }
 
+  if (path === '/api/individual-news' || path.startsWith('/api/news-image/') || path === '/api/admin/individual-news' || path.startsWith('/api/admin/individual-news/')) {
+    return individualApi(req, env, path, { json, err, readJson, admin: canEdit(user,isAdmin(env,user)) });
+  }
+
   // --- havi térképek (a weboldal-szerkesztőből) ---
   if (path === '/api/admin/editor' || path.startsWith('/api/admin/editor/')) {
-    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    if (!canEdit(user,isAdmin(env,user))) return err(403, 'Nincs jogosultságod.');
     return editorApi(req, env, path, { json, err, readJson, loadMaps, cleanEdition });
   }
   if (path === '/api/terkep' && method === 'GET') {
     return json(await loadMaps(env, false), 200, { 'cache-control': 'no-cache' });
   }
   if (path === '/api/admin/editions' && method === 'GET') {
-    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    if (!canEdit(user,isAdmin(env,user))) return err(403, 'Nincs jogosultságod.');
     const { results } = await env.DB.prepare('SELECT id, published, updated_at FROM editions').all();
     const maps = await loadMaps(env, true);
     const state = {};
@@ -628,7 +646,7 @@ async function api(req, env, url) {
   }
   m = path.match(/^\/api\/admin\/editions\/(\d{4}-\d{2})$/);
   if (m && (method === 'PUT' || method === 'DELETE')) {
-    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    if (!canEdit(user,isAdmin(env,user))) return err(403, 'Nincs jogosultságod.');
     if (method === 'DELETE') {
       await env.DB.prepare('DELETE FROM editions WHERE id = ?').bind(m[1]).run();
       return json({ ok: true });
@@ -1119,7 +1137,7 @@ export default {
       try { return await api(req, env, url); }
       catch (e) { console.error(e && e.stack || e); return err(500, 'Valami hiba történt. Próbáld újra.'); }
     }
-    if (['/szerkeszto', '/szerkeszto.html', '/kiadas', '/kiadas.html'].includes(url.pathname)) {
+    if (['/szerkeszto', '/szerkeszto.html', '/kiadas', '/kiadas.html', '/moderacio', '/moderacio.html'].includes(url.pathname)) {
       if (!env.DB) return new Response('A szerkesztő adatbázisa még nincs beállítva.', {
         status: 503,
         headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
@@ -1128,8 +1146,9 @@ export default {
         await ensureSchema(env);
         const user = await currentUser(req, env);
         if (!user) return redirect(`/belepes.html?vissza=${encodeURIComponent(url.pathname + url.search)}`);
-        if (!isAdmin(env, user)) {
-          return new Response('A szerkesztő csak admin fiókkal érhető el.', {
+        const moderation = url.pathname.startsWith('/moderacio');
+        if (!(moderation ? canModerate(user,isAdmin(env,user)) || canEdit(user,isAdmin(env,user)) : canEdit(user,isAdmin(env,user)))) {
+          return new Response('Ehhez megfelelő szerepkör szükséges.', {
             status: 403,
             headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
           });
@@ -1150,16 +1169,18 @@ export default {
     }
     if (['/sitemap.xml', '/sitemap-news.xml'].includes(url.pathname) || url.pathname.startsWith('/hirek/') || ['/archivum', '/archivum.html'].includes(url.pathname)) {
       try {
-        const maps = await loadMaps(env, false);
+        const mapData = await loadMaps(env, false);
+        const publication = await loadNewsPublication(env);
+        const maps = addIndividualToSeo(mapData, publication, await listIndividual(env));
         const origin = (env.SITE_URL || 'https://hirjarat.hu').replace(/\/$/, '');
         if (url.pathname === '/sitemap.xml') return new Response(sitemapXml(maps, origin), {
           headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' },
         });
-        if (url.pathname === '/sitemap-news.xml') return new Response(newsSitemapXml(maps, origin, await loadNewsPublication(env)), {
+        if (url.pathname === '/sitemap-news.xml') return new Response(newsSitemapXml(maps, origin, publication), {
           headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' },
         });
         if (url.pathname.startsWith('/hirek/')) {
-          const article = articleDocument(maps, url.pathname, origin, await loadNewsPublication(env));
+          const article = articleDocument(maps, url.pathname, origin, publication);
           if (!article) return new Response('Ez a hír nem található.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'x-robots-tag': 'noindex' } });
           return new Response(article.html, { headers: { ...PAGE_HEADERS, 'content-type': 'text/html; charset=utf-8' } });
         }
@@ -1185,6 +1206,7 @@ export default {
     if (env.DB) ctx.waitUntil((async () => {
       await ensureSchema(env);
       await env.DB.prepare('DELETE FROM news_reports WHERE created_at < ?').bind(now() - 90 * 86400000).run();
+      await env.DB.prepare('DELETE FROM account_access_log WHERE created_at < ?').bind(now() - 90 * 86400000).run();
       await dailyMail(env);
     })());
   },

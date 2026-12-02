@@ -1248,9 +1248,61 @@ const ids=editionIds();let def=thisMonthId();if(ids[0]){const y=parseInt(ids[0].
 box.hidden=false;
 box.innerHTML='<section class="panel newed"><h2>Új hónap</h2><div class="field" style="max-width:220px"><label for="ne-month">Hónap (ÉÉÉÉ-HH)</label><input type="month" id="ne-month" value="'+def+'" placeholder="2026-11"></div><fieldset class="field"><legend>Mivel induljon?</legend><label class="chk"><input type="radio" name="ne-mode" value="layout" checked> A mostani vonalak és elrendezés, üres megállókkal</label><label class="chk"><input type="radio" name="ne-mode" value="lines"> Csak a vonalak, megállók nélkül</label><label class="chk"><input type="radio" name="ne-mode" value="sample"> A mintatérkép</label></fieldset><p class="warn" id="ne-err" hidden></p><div class="row"><button class="primary" data-act="new-create">Létrehozás</button><button data-act="new-cancel">Mégse</button></div></section>';
 }
+
+async function importMonthlyNews(){
+  if(!WEBSITE||!S.ed)return;
+  const ed=S.ed,id=ed.id;
+  try{
+    const response=await HJ.api('/api/individual-news');
+    if(S.ed!==ed)return;
+    const pubMonth=n=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Budapest',year:'numeric',month:'2-digit'}).formatToParts(new Date(n.publishedAt));return p.find(x=>x.type==='year').value+'-'+p.find(x=>x.type==='month').value};
+    const news=response.news.filter(n=>pubMonth(n)===id);
+    const dialog=document.createElement('dialog');dialog.className='panel hj-import-dialog';
+    const node=(tag,t)=>{const e=document.createElement(tag);if(t)e.textContent=t;return e};
+    const title=node('h2','A hónap egyedi hírei – '+edLabel(id));dialog.append(title);
+    dialog.append(node('p','Válaszd ki, mely közzétett hírekből legyen megálló. Az átvétel szerkeszthető másolatot készít; a térképet külön kell közzétenni.'));
+    const rows=[];
+    for(const n of news){
+      const label=node('label');label.className='chk';
+      const check=node('input');check.type='checkbox';
+      const existing=ed.stations.some(s=>s.individualId===n.id);check.disabled=existing;
+      label.append(check,node('span',n.name+(n.category?' · '+n.category:'')+(existing?' · már átvéve':'')));
+      const sel=node('select');sel.setAttribute('aria-label','Vonal: '+n.name);
+      sel.add(new Option('Vonal nélkül',''));
+      for(const l of ed.lines)sel.add(new Option(l.name||l.code,l.id));
+      const match=ed.lines.find(l=>l.name.toLocaleLowerCase('hu')===n.category.toLocaleLowerCase('hu'));if(match)sel.value=match.id;
+      sel.disabled=existing;
+      const row=node('div');row.className='card';row.append(label,sel);dialog.append(row);rows.push({n,check,sel});
+    }
+    if(!news.length)dialog.append(node('p','Ebben a hónapban még nincs közzétett egyedi hír.'));
+    const actions=node('div');actions.className='row';
+    const all=node('button','Összes kijelölése');all.type='button';all.onclick=()=>rows.forEach(r=>{if(!r.check.disabled)r.check.checked=true});
+    const add=node('button','Kijelöltek átvétele');add.type='button';add.className='primary';
+    const cancel=node('button','Mégse');cancel.type='button';cancel.onclick=()=>dialog.close();
+    add.onclick=()=>{
+      if(S.ed!==ed){dialog.close();return}
+      const picked=rows.filter(r=>r.check.checked&&!ed.stations.some(s=>s.individualId===r.n.id));
+      if(!picked.length)return;
+      if(ed.stations.length+picked.length>80){toast('Egy térképen legfeljebb 80 megálló lehet.');return}
+      pushUndo(true);
+      for(const {n,sel} of picked){
+        const l=ed.lines.find(x=>x.id===sel.value),p=freeSpot(ed,l?lastStop(ed,l):ed.stations[ed.stations.length-1]);
+        const parts=n.date.split('-');
+        const station=newStation({individualId:n.id,date:MAB[Number(parts[1])-1]+' '+Number(parts[2])+'.',name:n.name,summary:n.summary,source:n.source,x:p.x,y:p.y,
+          img:n.image?normImg({id:n.image,credit:n.imageCredit}):null});
+        ed.stations.push(station);if(l)l.stops.push(station.id);
+        S.stationId=station.id;
+      }
+      S.tab='carousel';S.slideId=coverSlideId();touch();renderAll();dialog.close();toast(picked.length+' hír átvéve. A térkép még munkapéldány.');
+    };
+    actions.append(all,add,cancel);dialog.append(actions);dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();
+  }catch(e){toast(e.message||'A híreket nem sikerült betölteni.')}
+}
+
 function renderEditbar(){
 const bar=$('#editbar'),box=$('#resetBox');
 bar.innerHTML='<button id="btnUndo" data-act="undo"'+(S.undo.length?'':' disabled')+'>'+ico('undo')+'Visszavonás</button><button id="btnRedo" data-act="redo"'+(S.redo.length?'':' disabled')+'>'+ico('redo')+'Újra</button><button data-act="reset-open" aria-expanded="'+S.resetOpen+'" aria-controls="resetBox">Alaphelyzet</button>';
+if(WEBSITE)bar.insertAdjacentHTML('beforeend','<button data-act="monthly-news">Havi hírek átvétele</button>');
 if(!S.resetOpen){box.hidden=true;box.innerHTML='';return}
 box.hidden=false;
 box.innerHTML='<section class="panel"><h2>Alaphelyzet</h2><fieldset class="field"><legend>Mire állítsam vissza a(z) '+esc(edLabel(S.curId))+' kiadást?</legend><label class="chk"><input type="radio" name="rs-mode" value="session" checked> Ahogy az oldal megnyitásakor volt</label><label class="chk"><input type="radio" name="rs-mode" value="lines"> Üres térkép a mostani vonalakkal</label><label class="chk"><input type="radio" name="rs-mode" value="sample"> A mintatérkép</label></fieldset><p class="hint">A Visszavonás gombbal ezt is visszacsinálhatod, amíg nem töltöd újra az oldalt.</p><div class="row"><button class="danger" data-act="reset-do">Visszaállítás</button><button data-act="reset-cancel">Mégse</button></div></section>';
@@ -1760,6 +1812,7 @@ case 'wp-add':addWaypoint(d.lid);break;
 case 'wp-select':S.wpSel={lid:d.lid,id:d.wid};S.stationId=null;S.tab='carousel';if(!coverActive())S.slideId=coverSlideId();renderAll();break;
 case 'wp-del':delWaypoint();break;
 case 'st-add':addStation(d.lid||null);break;
+case 'monthly-news':importMonthlyNews();break;
 case 'st-del':delStation(S.stationId);break;
 case 'nudge':nudge(+d.dx,+d.dy);break;
 case 'bend':{const s=selStation();if(s){pushUndo(true);s.bend=d.v;touch();renderInspector()}break}

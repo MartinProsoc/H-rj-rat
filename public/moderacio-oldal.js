@@ -12,7 +12,7 @@ function load(){
       var li=el('li','card'+(c.hidden?' muted':''));
       var meta=el('p','cmeta');
       meta.appendChild(el('b',null,c.name));
-      meta.appendChild(document.createTextNode(' ('+(c.email||'nincs e-mail')+') · '+HJ.fmtDate(c.createdAt)+' · '+c.edition+' / '));
+      meta.appendChild(document.createTextNode((c.email?' ('+c.email+')':'')+' · '+HJ.fmtDate(c.createdAt)+' · '+c.edition+' / '));
       var a=el('a',null,'megálló');a.href='/?ho='+encodeURIComponent(c.edition)+'#m-'+encodeURIComponent(c.station);meta.appendChild(a);
       li.appendChild(meta);
       if(c.flagged)li.appendChild(el('p','flag','A szűrő visszatartotta: '+c.flagged));
@@ -26,12 +26,12 @@ function load(){
       keep.addEventListener('click',function(){HJ.api('/api/admin/comments/'+c.id,{method:'PATCH',body:{hidden:false}}).then(load,function(e){alert(e.message)})});
       var del=el('button','btn danger','Törlés');del.type='button';
       del.addEventListener('click',function(){if(confirm('Végleg törlöd?'))HJ.api('/api/comments/'+c.id,{method:'DELETE'}).then(load,function(e){alert(e.message)})});
-      row.appendChild(hide);row.appendChild(keep);row.appendChild(del);li.appendChild(row);
+      row.appendChild(hide);row.appendChild(keep);row.appendChild(del);if(c.userId){var profile=el('a','btn ghost','Fiók kezelése');profile.href='#accountsSection';profile.addEventListener('click',function(){var q=document.getElementById('accountQuery');q.value=c.userId;document.getElementById('accountSearch').requestSubmit()});row.appendChild(profile)}li.appendChild(row);
       list.appendChild(li);
     });
-  },function(e){say(e.status===403?'Ehhez szerkesztői jogosultság kell.':e.message)});
+  },function(e){say(e.status===403?'Ehhez moderátori jogosultság kell.':e.message)});
 }
-load();
+HJ.me().then(function(u){if(u&&u.canModerate){document.getElementById('commentsSection').hidden=false;load()}});
 function loadNewsReports(){
   HJ.api('/api/admin/news-reports').then(function(d){
     var ul=document.getElementById('newsReports');ul.innerHTML='';

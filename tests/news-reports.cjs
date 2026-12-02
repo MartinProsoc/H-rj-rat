@@ -5,12 +5,12 @@ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
 async function run(options={}){
   const writes=[];
   const body=options.body||{edition:'2026-10',station:'s1',body:'Hibás link'};
-  const route=new AsyncFunction('path','method','user','req','env','readJson','validKey','limited','loadMaps','now','json','err','isAdmin',block);
+  const route=new AsyncFunction('path','method','user','req','env','readJson','validKey','limited','loadMaps','now','json','err','isAdmin','canEdit','canModerate',block);
   const env={DB:{prepare(sql){return {bind(...args){return {run:async()=>writes.push({sql,args})}},all:async()=>({results:[]})}}}};
   const result=await route(options.path||'/api/news-reports',options.method||'POST',options.user===undefined?{id:'u1'}:options.user,{},env,
     async()=>body,k=>typeof k==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(k),async()=>!!options.limited,
     async()=>({editions:{'2026-10':{stations:options.missing?[]:[{id:'s1'}]}}}),()=>123,
-    data=>({status:200,data}),(status,message)=>({status,message}),()=>!!options.admin);
+    data=>({status:200,data}),(status,message)=>({status,message}),()=>!!options.admin,(u,a)=>a||u?.role==='editor',(u,a)=>a||u?.role==='moderator');
   return {result,writes};
 }
 (async()=>{

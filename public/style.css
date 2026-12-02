@@ -218,3 +218,16 @@ label input[type=number]{width:110px;margin-left:6px}
 .zoom-guide{margin:0;padding:10px 12px;border-bottom:1px solid var(--rule);color:var(--body);font-size:14px;line-height:1.4}
 .zoombox{min-height:0}
 
+
+/* Verified staff roles, including a distinct combined role. */
+.staff-badge{display:inline-flex;align-items:center;gap:4px;margin-inline:6px 2px;padding:2px 7px;border-radius:999px;font:700 11px/1.5 var(--text);vertical-align:middle;border:1px solid currentColor;white-space:normal}
+.staff-symbol{font-size:13px;line-height:1}
+.staff-admin{color:#946400;background:#fff2c2}
+.staff-editor{color:#005ca5;background:#e4f2ff}
+.staff-moderator{color:#21683a;background:#e5f7e9}
+.staff-editor_moderator{color:#6939a1;background:#f1e6ff}
+@media(prefers-color-scheme:dark){.staff-admin{color:#ffdc75;background:#3c3018}.staff-editor{color:#8ac6ff;background:#172e47}.staff-moderator{color:#91d9a8;background:#173923}.staff-editor_moderator{color:#d7baff;background:#302047}}
+#accountDialog{width:min(500px,calc(100% - 24px));max-height:85dvh;overflow:auto;color:var(--ink);margin:auto}
+#accountDialog::backdrop{background:rgba(0,0,0,.65)}
+#accountsSection select,#accountDialog select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:8px;max-width:100%}
+#accountSearch input{flex:1;min-width:120px}
