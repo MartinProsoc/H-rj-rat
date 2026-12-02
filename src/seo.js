@@ -1,5 +1,5 @@
 import { publicationKey } from './news-publication.js';
-import { imagePath, newsImageIds } from './individual-news.js';
+import { imagePath, newsImageIds, IMAGE_LICENSES, httpUrl } from './individual-news.js';
 // Public SEO views; only published editions supplied by loadMaps(env, false).
 function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
@@ -40,8 +40,12 @@ function newsSitemapXml(maps,origin,publication=new Map(),now=Date.now()){
 
 function photoHtml(photo,name,cover=false){
   const url=imagePath(photo.image);if(!url)return '';
-  const caption=[photo.caption,photo.credit?'Fotó: '+photo.credit:''].filter(Boolean).join(' · ');
-  return `<figure class="hj-article-image"><img src="${esc(url)}" alt="${esc(photo.alt||name)}"${cover?' fetchpriority="high"':' loading="lazy" decoding="async"'}>${caption?`<figcaption>${esc(caption)}</figcaption>`:''}</figure>`;
+  const rights=photo.rights;
+  const license=rights&&Object.prototype.hasOwnProperty.call(IMAGE_LICENSES,rights.license)?IMAGE_LICENSES[rights.license]:null;
+  const link=(url,label)=>httpUrl(url)?`<a href="${esc(httpUrl(url))}" rel="noopener noreferrer">${esc(label)}</a>`:'';
+  const licenseText=license?(link(license.url||rights.licenseUrl,license.label)||esc(license.label)):'';
+  const caption=[photo.caption?esc(photo.caption):'',photo.credit?'Fotó: '+esc(photo.credit):'',link(rights?.sourceUrl,'Eredeti kép'),licenseText,rights?.changes?'Módosítás: '+esc(rights.changes):'',rights&&license?'Webes megjelenítéshez tömörítve'+(cover?', a hírkártyán vágott nézetben':'')+'.':''].filter(Boolean).join(' · ');
+  return `<figure class="hj-article-image"><img src="${esc(url)}" alt="${esc(photo.alt||name)}"${cover?' fetchpriority="high"':' loading="lazy" decoding="async"'}>${caption?`<figcaption>${caption}</figcaption>`:''}</figure>`;
 }
 function blocksHtml(s,name){
   if(!s.individual||!Array.isArray(s.blocks))return `<p class="hj-article-text">${esc(real(s.summary))}</p>`;
@@ -79,7 +83,7 @@ function articleDocument(maps,path,origin,publication=new Map()){
 <meta property="og:type" content="article"><meta property="og:site_name" content="Hírjárat"><meta property="og:locale" content="hu_HU"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}">${shareImage?`<meta property="og:image" content="${esc(origin+shareImage)}">`: ''}<meta name="twitter:card" content="${shareImage?'summary_large_image':'summary'}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/egyedi-hirek.css"><script type="application/ld+json">${json}</script></head>
 <body><header class="top"><div class="wrap"><a class="brand" href="/"><span class="roundel" aria-hidden="true">H</span><b>Hírjárat</b></a><nav class="nav"><a href="/">Hírtérkép</a><a href="/archivum">Archívum</a><a href="/rolunk">Rólunk</a></nav></div></header>
-<main class="wrap page"><p class="eyebrow">Hírösszefoglaló · ${esc(monthLabel(ed))}</p><article class="card"><h1>${esc(name)}</h1><p class="hint">Szerző: <a href="/rolunk#szerkesztoseg">Hírjárat</a></p>${publicationTime(p?.published_at,'Közzétéve')}${modified&&(!published||p.modified_at>p.published_at)?publicationTime(p.modified_at,'Tartalmi módosítás'):''}${s.date?`<p class="date">Az esemény dátuma: ${esc(s.date)}</p>`:''}${image?photoHtml({image:s.image,alt:s.imageAlt,caption:s.imageCaption,credit:s.imageCredit},name,true):''}${blocksHtml(s,name)}${source?`<p class="src">Forrás: ${sourceHtml(source)}</p>`:''}<p><a class="btn" href="${esc(mapUrl)}">${s.individual?'További egyedi hírek →':'Megnyitás a hírtérképen →'}</a></p></article>${related?`<section class="stops"><h2>További hírek ebből a hónapból</h2><ul>${related}</ul></section>`:''}<p><a href="/archivum">Összes havi hír</a></p></main>
+<main class="wrap page"><p class="eyebrow">Hírösszefoglaló · ${esc(monthLabel(ed))}</p><article class="card"><h1>${esc(name)}</h1><p class="hint">Szerző: <a href="/rolunk#szerkesztoseg">Hírjárat</a></p>${publicationTime(p?.published_at,'Közzétéve')}${modified&&(!published||p.modified_at>p.published_at)?publicationTime(p.modified_at,'Tartalmi módosítás'):''}${s.date?`<p class="date">Az esemény dátuma: ${esc(s.date)}</p>`:''}${image?photoHtml({image:s.image,alt:s.imageAlt,caption:s.imageCaption,credit:s.imageCredit,rights:s.imageRights},name,true):''}${blocksHtml(s,name)}${source?`<p class="src">Forrás: ${sourceHtml(source)}</p>`:''}<p><a class="btn" href="${esc(mapUrl)}">${s.individual?'További egyedi hírek →':'Megnyitás a hírtérképen →'}</a></p></article>${related?`<section class="stops"><h2>További hírek ebből a hónapból</h2><ul>${related}</ul></section>`:''}<p><a href="/archivum">Összes havi hír</a></p></main>
 <footer class="foot"><div class="wrap"><span>Hírjárat</span><span><a href="/rolunk#impresszum">Kapcsolat</a> · <a href="/adatvedelem">Adatvédelem</a> · <a href="/feltetelek">Feltételek</a></span></div></footer>${s.individual?'<script src="/cikk-galeria.js" defer></script>':''}</body></html>`};
 }
 
