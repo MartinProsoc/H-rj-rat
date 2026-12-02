@@ -167,10 +167,10 @@ async function currentUser(req, env) {
 
 async function listComments(env, edition, user) {
   const { results } = await env.DB.prepare(
-    `SELECT c.id, c.station, c.body, c.created_at, c.user_id, u.name FROM comments c JOIN users u ON u.id = c.user_id
+    `SELECT c.id, c.station, c.body, c.created_at, c.user_id, u.name, u.email, a.role FROM comments c JOIN users u ON u.id = c.user_id LEFT JOIN account_access a ON a.user_id=u.id
      WHERE c.edition = ? AND c.hidden = 0 ORDER BY c.created_at ASC LIMIT 2000`
   ).bind(edition).all();
-  return results.map((c) => ({ id: c.id, station: c.station, body: c.body, createdAt: c.created_at, name: c.name, mine: !!user && c.user_id === user.id }));
+  return results.map((c) => ({ id: c.id, station: c.station, body: c.body, createdAt: c.created_at, name: c.name, role: isAdmin(env,c)?'admin':c.role||'reader', mine: !!user && c.user_id === user.id }));
 }
 
 async function listFavorites(env, user) {
@@ -529,7 +529,7 @@ async function api(req, env, url) {
     const r = await env.DB.prepare('INSERT INTO comments (edition, station, user_id, body, hidden, flagged, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at')
       .bind(body.edition, body.station, user.id, text, flagged ? 1 : 0, flagged || null, now()).first();
     if (flagged) return json({ pending: true, message: 'Köszönjük! A hozzászólásod a szerkesztő jóváhagyása után jelenik meg.' }, 202);
-    return json({ comment: { id: r.id, station: body.station, body: text, createdAt: r.created_at, name: user.name, mine: true } }, 201);
+    return json({ comment: { id: r.id, station: body.station, body: text, createdAt: r.created_at, name: user.name, role: isAdmin(env,user)?'admin':user.role||'reader', mine: true } }, 201);
   }
 
   let m = path.match(/^\/api\/comments\/(\d+)$/);
