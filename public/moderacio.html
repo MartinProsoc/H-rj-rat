@@ -15,7 +15,7 @@
   <nav class="nav"><a href="/#megallok">Megállók</a><a href="/archivum.html">Archívum</a><a href="/rolunk.html">Rólunk</a><a id="navAccount" href="/belepes.html">Belépés</a></nav>
 </div></header>
 <main class="wrap page">
-  <h1 class="sr">Moderálás</h1>
+  <h1>Moderációs központ</h1><p id="staffStatus" class="hint" role="status"></p><nav class="row"><a class="btn ghost" href="/fiok.html">Fiókom</a><a class="btn ghost" href="/szerkeszto.html" id="staffEditorLink" hidden>Szerkesztő</a></nav>
   <section id="policy" hidden>
     <h2>Adatkezelési tájékoztató: levél a fiókoknak</h2>
     <div class="card">
@@ -83,13 +83,13 @@
     <p id="newsReportState" role="status"></p>
     <ul class="modlist" id="newsReports"></ul>
   </section>
-  <section class="moderation-section" aria-labelledby="commentsTitle">
-  <h2 id="commentsTitle">Hozzászólások moderálása</h2>
+  <section class="moderation-section" aria-labelledby="commentsTitle" id="commentsSection" hidden>
+  <h2 id="commentsTitle">Hozzászólások moderálása</h2><div class="card" id="preapprovalBox" hidden><label class="check"><input type="checkbox" id="preapproval"> Minden olvasói hozzászólás előzetes jóváhagyása</label><p class="hint" id="preapprovalStatus" role="status"></p></div>
   <p class="hint">Elöl a szűrő által visszatartott, majd a jelentett hozzászólások, utána a legfrissebbek. A visszatartott hozzászólás addig rejtve marad, amíg meg nem engeded. Az elrejtett hozzászólás csak itt látszik.</p>
   <p class="notice" id="notice" hidden></p>
   <ul class="modlist" id="list"></ul>
   </section>
-</main>
+<section id="accountsSection" class="moderation-section" hidden><h2>Fiókok kezelése</h2><p class="hint">A szerepköröket az adminisztrátor osztja ki. A moderátor az olvasói fiókokat kezelheti.</p><form id="accountSearch" class="row"><input id="accountQuery" type="search" placeholder="Név vagy azonosító" aria-label="Fiók keresése"><button class="btn ghost" type="submit">Keresés</button></form><p id="accountsStatus" role="status" class="hint"></p><ul id="accountList" class="modlist"></ul><div class="row"><button id="accountPrev" class="btn ghost" type="button" disabled>Előző</button><button id="accountNext" class="btn ghost" type="button" disabled>Következő</button></div></section><dialog id="accountDialog" class="card"><form id="sanctionForm" class="stack"><h2 id="sanctionTitle">Fiók korlátozása</h2><label id="durationField">Időtartam<select id="sanctionDays"><option value="1">1 nap</option><option value="3">3 nap</option><option value="7">7 nap</option><option value="14">14 nap</option><option value="30">30 nap</option><option value="90">90 nap</option></select></label><label>Indoklás<textarea id="sanctionReason" required maxlength="500" rows="4"></textarea></label><p class="hint" id="sanctionStatus" role="status"></p><div class="row"><button class="btn danger" type="submit">Megerősítés</button><button class="btn ghost" type="button" id="sanctionCancel">Mégse</button></div></form></dialog></main>
 <footer class="foot"><div class="wrap">
   <span>© 2026 Hírjárat</span>
   <span><a href="/rolunk.html#impresszum">Kapcsolat</a> · <a href="/adatvedelem.html">Adatvédelem</a> · <a href="/feltetelek.html">Feltételek</a></span>
@@ -97,5 +97,6 @@
 <script src="/fiok.js"></script>
 <script src="/tajekoztato.js" defer></script>
 <script src="/moderacio-oldal.js"></script>
+<script src="/fiok-kezeles.js"></script>
 </body>
 </html>
