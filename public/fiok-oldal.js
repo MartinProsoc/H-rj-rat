@@ -10,7 +10,11 @@ HJ.me().then(function(u){
   $('account').hidden=false;
   $('who').textContent='Belépve: '+(u.email||'Google-fiók')+(u.google?' (Google)':'');
   $('name').value=u.name;$('notify').checked=u.notify;
-  $('modLink').hidden=!u.admin;
+  $('modLink').hidden=!(u.canEdit||u.canModerate);
+  $('editorLink').hidden=!u.canEdit;
+  $('moderatorLink').hidden=!(u.canEdit||u.canModerate);
+  $('accountsLink').hidden=!u.canModerate;
+  $('staffRole').textContent=({admin:'Adminisztrátor',editor:'Szerkesztő',moderator:'Moderátor',editor_moderator:'Szerkesztő és moderátor'})[u.role]||'';
   loadFavs();
 });
 $('profileForm').addEventListener('submit',function(ev){
