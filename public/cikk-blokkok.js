@@ -32,12 +32,16 @@ window.HJArticleBlocks=function({upload,change,status}){
    const select=el('label',null,p.image?'Kép cseréje':'Kép feltöltése'),input=el('input');input.type='file';input.accept='image/*';select.append(input);
    input.addEventListener('change',async()=>{
      const file=input.files[0];if(!file||locked)return;
-     try{p.image=await upload(file);dirty();render()}catch(e){status(e.message);input.value=''}
+     try{const id=await upload(file);if(id!==p.image){p.rights={};p.credit='';p.caption='';p.alt=''}p.image=id;dirty();render()}catch(e){status(e.message);input.value=''}
    });
    head.append(preview,select);wrap.append(head);
    const fields=el('div','hj-news-fields');
    fields.append(field('Alternatív szöveg',p,'alt',200,false,'A kép rövid leírása'),field('Képaláírás',p,'caption',300,false,'A kép alatt jelenik meg'),field('Fotó / forrás',p,'credit',300,false,'Fotós vagy forrás'));
    wrap.append(fields);
+   if(!p.rights)p.rights={};
+   const rights=window.HJImageRights.panel(p.rights,()=>p.credit,dirty);
+   fields.lastElementChild.querySelector('input').addEventListener('input',()=>rights.invalidate());
+   wrap.append(rights);
    if(remove)wrap.append(remove);
    return wrap;
  }
@@ -76,7 +80,7 @@ window.HJArticleBlocks=function({upload,change,status}){
      list.append(card);
    });
    toolbar.querySelectorAll('button').forEach(b=>b.disabled=locked||blocks.length>=40||(['image','gallery'].includes(b.dataset.addBlock)&&photos()>=30));
-   if(locked)list.querySelectorAll('button,input,textarea').forEach(e=>e.disabled=true);
+   if(locked)list.querySelectorAll('button,input,textarea,select').forEach(e=>e.disabled=true);
    tally();
  }
  toolbar.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
@@ -86,7 +90,7 @@ window.HJArticleBlocks=function({upload,change,status}){
  }));
  return {
    open(n){blocks=Array.isArray(n?.blocks)?JSON.parse(JSON.stringify(n.blocks)):[{type:'text',text:n?.summary||''}];render()},
-   lock(v){locked=v;if(v){list.querySelectorAll('button,input,textarea').forEach(e=>e.disabled=true);toolbar.querySelectorAll('button').forEach(e=>e.disabled=true);list.querySelectorAll('.hj-block-handle').forEach(e=>e.draggable=false)}else render()},
+   lock(v){locked=v;if(v){list.querySelectorAll('button,input,textarea,select').forEach(e=>e.disabled=true);toolbar.querySelectorAll('button').forEach(e=>e.disabled=true);list.querySelectorAll('.hj-block-handle').forEach(e=>e.draggable=false)}else render()},
    data(){
      if(totalText()>12000)throw Error('A cikk szövege legfeljebb 12 000 karakter lehet.');
      for(const b of blocks){if(b.type==='image'&&!b.image||b.type==='gallery'&&(!b.images.length||b.images.some(p=>!p.image)))throw Error('Tölts fel képet minden képblokkhoz, vagy távolítsd el az üres képhelyeket.')}
