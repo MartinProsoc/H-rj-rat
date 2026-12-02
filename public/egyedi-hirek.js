@@ -62,7 +62,7 @@ function open(n){
  editing=n||null;dirty=false;form.reset();form.hidden=false;
  for(const k of ['name','source','date','category','imageAlt','imageCredit','imageCaption'])f[k].value=n?.[k]||'';
  if(!n){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Budapest',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());f.date.value=['year','month','day'].map(k=>p.find(x=>x.type===k).value).join('-')}
- picture=n?.image||'';updateImage();blockEditor.open(n);
+ picture=n?.image||'';updateImage();blockEditor.open(n);$('hj-block-status').textContent='';
  $('hj-form-title').textContent=n?'Hír szerkesztése':'Új önálló hír';
  $('hj-unpublish').hidden=!n?.published;$('hj-delete').hidden=!n;status.textContent='';
  f.name.focus();form.scrollIntoView({block:'start'});
@@ -89,7 +89,10 @@ if(admin){
    try{const blob=await jpeg(file);const res=await fetch('/api/admin/editor/images',{method:'POST',headers:{'content-type':'image/jpeg'},body:blob});const data=await res.json();if(!res.ok)throw new Error(data.error||'A feltöltés sikertelen.');status.textContent='Kép feltöltve. Mentéskor kerül a hírhez.';return data.id}
    finally{disable(false)}
  }
- blockEditor=window.HJArticleBlocks({upload,change:()=>{dirty=true},status:t=>{status.textContent=t}});
+ blockEditor=window.HJArticleBlocks({upload:async file=>{
+   $('hj-block-status').textContent='Kép feltöltése…';
+   const id=await upload(file);$('hj-block-status').textContent='Kép feltöltve.';return id;
+ },change:()=>{dirty=true},status:t=>{status.textContent=t;$('hj-block-status').textContent=t}});
  f.photo.addEventListener('change',async()=>{
    const file=f.photo.files[0];if(!file||busy)return;
    try{picture=await upload(file);dirty=true;updateImage()}
@@ -100,7 +103,7 @@ if(admin){
    if(action==='unpublish'&&!confirm('Elrejted ezt a hírt a nyilvános oldalról?'))return;
    if(!form.reportValidity())return;
    const data={};for(const k of ['name','source','date','category','imageAlt','imageCredit','imageCaption'])data[k]=f[k].value;
-   try{data.blocks=blockEditor.data()}catch(e){status.textContent=e.message;return}
+   try{data.blocks=blockEditor.data()}catch(e){status.textContent=e.message;$('hj-block-status').textContent=e.message;return}
    data.image=picture;disable(true);status.textContent='Mentés…';
    try{const response=await HJ.api('/api/admin/individual-news'+(editing?'/'+editing.id:''),{method:editing?'PUT':'POST',body:{data,action,revision:editing?.revision}});
      items=items.filter(n=>n.id!==response.news.id);items.unshift(response.news);editing=response.news;dirty=false;form.hidden=true;options();draw();
