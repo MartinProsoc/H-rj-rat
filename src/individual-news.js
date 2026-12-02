@@ -7,9 +7,53 @@ const months=['Január','Február','Március','Április','Május','Június','Jú
 const imageId=/^[a-f0-9]{64}$/;
 const txt=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
 export const BLOCK_LIMIT=40, PHOTO_LIMIT=30, GALLERY_LIMIT=10, TEXT_LIMIT=12000;
+export const IMAGE_LICENSES={
+  own:{label:'Saját kép'},
+  permission:{label:'Felhasználási engedély'},
+  cc0:{label:'CC0 1.0',url:'https://creativecommons.org/publicdomain/zero/1.0/'},
+  pd:{label:'Közkincs'},
+  ccby:{label:'CC BY 4.0',url:'https://creativecommons.org/licenses/by/4.0/'},
+  ccbysa:{label:'CC BY-SA 4.0',url:'https://creativecommons.org/licenses/by-sa/4.0/'},
+  other:{label:'Egyéb ellenőrzött licenc'}
+};
+export function httpUrl(value){
+  const s=txt(value,2000);try{const u=new URL(s);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password?u.href:''}catch{return ''}
+}
+export function cleanRights(v){
+  if(!v||typeof v!=='object')return undefined;
+  const license=typeof v.license==='string'&&Object.prototype.hasOwnProperty.call(IMAGE_LICENSES,v.license)?v.license:'';
+  return {license,sourceUrl:httpUrl(v.sourceUrl),licenseUrl:IMAGE_LICENSES[license]?.url||httpUrl(v.licenseUrl),changes:txt(v.changes,300),proof:txt(v.proof,1000),confirmed:v.confirmed===true};
+}
+export function rightsReady(credit,r){
+  if(!r||!r.confirmed||!Object.prototype.hasOwnProperty.call(IMAGE_LICENSES,r.license)||!credit?.trim())return false;
+  if(r.license!=='own'&&!r.sourceUrl)return false;
+  if(['permission','other','pd'].includes(r.license)&&!r.proof?.trim())return false;
+  if(r.license==='other'&&!r.licenseUrl)return false;
+  return true;
+}
+export function imageRightsErrors(n){
+  const errors=[];
+  if(n.image&&!rightsReady(n.imageCredit,n.imageRights))errors.push('Borítókép');
+  for(const [i,b] of (n.blocks||[]).entries()){
+    if(b.type==='image'&&!rightsReady(b.credit,b.rights))errors.push((i+1)+'. blokk képe');
+    if(b.type==='gallery')for(const [j,p] of b.images.entries())if(!rightsReady(p.credit,p.rights))errors.push((i+1)+'. blokk, '+(j+1)+'. galériakép');
+  }
+  return errors;
+}
+function publicRights(r){
+  if(!r)return undefined;
+  const {license,sourceUrl,licenseUrl,changes}=r;
+  return {license,sourceUrl,licenseUrl,changes};
+}
+export function publicNews(n){
+  const {imageRights,...rest}=n;
+  const photo=p=>{const {rights,...fields}=p;return {...fields,...(rights?{rights:publicRights(rights)}:{})}};
+  return {...rest,...(imageRights?{imageRights:publicRights(imageRights)}:{}),...(Array.isArray(n.blocks)?{blocks:n.blocks.map(b=>b.type==='image'?photo(b):b.type==='gallery'?{...b,images:b.images.map(photo)}:b)}:{})};
+}
 function cleanPhoto(v){
   if(!v||typeof v!=='object'||!imageId.test(v.image||''))return null;
-  return {image:v.image,alt:txt(v.alt,200),caption:txt(v.caption,300),credit:txt(v.credit,300)};
+  const rights=cleanRights(v.rights);
+  return {image:v.image,alt:txt(v.alt,200),caption:txt(v.caption,300),credit:txt(v.credit,300),...(rights?{rights}:{})};
 }
 export function cleanBlocks(raw){
   if(!Array.isArray(raw)||raw.length>BLOCK_LIMIT)return null;
@@ -42,11 +86,11 @@ export function cleanNews(v){
   const blocks=v.blocks===undefined?undefined:cleanBlocks(v.blocks);
   if(blocks===null)return null;
   return {name:txt(v.name,180),summary:blocks===undefined?txt(v.summary,TEXT_LIMIT):blockText(blocks),source:txt(v.source,2000),date,category:txt(v.category,60),
-    image:imageId.test(v.image||'')?v.image:'',imageAlt:txt(v.imageAlt,200),imageCredit:txt(v.imageCredit,300),imageCaption:txt(v.imageCaption,300),...(blocks===undefined?{}:{blocks})};
+    image:imageId.test(v.image||'')?v.image:'',imageAlt:txt(v.imageAlt,200),imageCredit:txt(v.imageCredit,300),imageCaption:txt(v.imageCaption,300),...(imageId.test(v.image||'')&&v.imageRights?{imageRights:cleanRights(v.imageRights)}:{}),...(blocks===undefined?{}:{blocks})};
 }
 export function readyNews(n){return !!(n&&n.name&&n.summary&&n.source&&!n.summary.includes('['));}
 export function imagePath(id){return imageId.test(id||'')?'/api/news-image/'+id:'';}
-function unpack(r,admin=false){return {...JSON.parse(admin?r.draft:r.live),id:r.id,month:r.month,publishedAt:r.published_at,modifiedAt:r.modified_at,
+function unpack(r,admin=false){const n=JSON.parse(admin?r.draft:r.live);return {...(admin?n:publicNews(n)),id:r.id,month:r.month,publishedAt:r.published_at,modifiedAt:r.modified_at,
   ...(admin?{revision:r.revision,published:!!r.live,changed:!!r.live&&r.live!==r.draft}:{})};}
 export async function listIndividual(env){
   if(!env.DB)return [];
@@ -82,6 +126,10 @@ export async function individualApi(req,env,path,{json,err,readJson,admin}){
   if(!n||!n.name)return err(400,'Ellenőrizd a címet, dátumot és a blokkokat (max. 40 blokk, 30 tartalmi kép, 10 kép/galéria, 12 000 karakter).');
   if(!['draft','publish','unpublish'].includes(body.action))return err(400,'Ismeretlen művelet.');
   if(body.action==='publish'&&!readyNews(n))return err(400,'A közzétételhez cím, szöveg és forrás szükséges. A szögletes zárójeles helyőrzőket távolítsd el.');
+  if(body.action==='publish'){
+    const missing=imageRightsErrors(n);
+    if(missing.length)return err(400,'Ellenőrizd a képfelhasználási adatokat: '+missing.join(', ')+'. A forrásmegjelölés önmagában nem engedély.');
+  }
   const ids=newsImageIds(n);
   if(ids.length){
     const {results}=await db.prepare('SELECT id FROM editor_images WHERE id IN ('+ids.map(()=>'?').join(',')+')').bind(...ids).all();
@@ -90,7 +138,7 @@ export async function individualApi(req,env,path,{json,err,readJson,admin}){
   const draft=JSON.stringify(n),now=Date.now(),rev=crypto.randomUUID();
   const live=body.action==='publish'?draft:body.action==='unpublish'?null:old?.live??null;
   const pub=body.action==='publish'?(old?.published_at??now):old?.published_at??null;
-  const modified=body.action==='publish'&&old?.live!==draft?now:old?.modified_at??now;
+  const modified=body.action==='publish'&&(!old?.live||JSON.stringify(publicNews(JSON.parse(old.live)))!==JSON.stringify(publicNews(n)))?now:old?.modified_at??now;
   const month=old?.month??n.date.slice(0,7);
   const r=old?await db.prepare('UPDATE individual_news SET draft=?,live=?,published_at=?,modified_at=?,revision=? WHERE id=? AND revision=?').bind(draft,live,pub,modified,rev,id,body.revision).run():
     await db.prepare('INSERT INTO individual_news (id,month,draft,live,published_at,modified_at,revision) VALUES (?,?,?,?,?,?,?)').bind(id,month,draft,live,pub,modified,rev).run();

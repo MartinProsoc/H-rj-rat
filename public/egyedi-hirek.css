@@ -84,3 +84,14 @@
 .hj-gallery-controls button:disabled{opacity:.4;cursor:default}
 .hj-gallery-hint{font-size:13px;color:var(--muted);text-align:center}
 @media(max-width:500px){.hj-block-actions button{padding:7px}.hj-block-editor,.hj-edit-block{padding:10px}.hj-photo-preview{width:100px}}
+
+.hj-rights{border:1px solid var(--rule);border-radius:12px;padding:12px;min-width:0;background:var(--panel)}
+.hj-rights summary{font-weight:700;cursor:pointer;overflow-wrap:anywhere}
+.hj-rights summary[data-complete="false"]{color:var(--danger)}
+.hj-rights-fields{display:grid;gap:10px;padding-top:10px;min-width:0}
+.hj-rights-fields p{margin:0}
+.hj-rights-fields label[hidden],#hj-cover-rights[hidden]{display:none!important}
+.hj-rights-fields select{width:100%;max-width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:9px}
+.hj-rights-fields label.hj-rights-check{display:flex;align-items:flex-start;gap:8px}
+.hj-rights-check input{flex:0 0 auto;margin-top:3px}
+.hj-article-image figcaption a{text-decoration:underline;overflow-wrap:anywhere}
