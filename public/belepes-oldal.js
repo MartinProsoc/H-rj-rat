@@ -8,6 +8,7 @@ var notice=document.getElementById('notice');
 function say(t){notice.textContent=t;notice.hidden=false}
 var hiba=q.get('hiba');
 if(hiba==='lejart')say('Ez a belépő link lejárt vagy már felhasználták. Kérj egy újat.');
+if(hiba==='tiltott')say('A fiókod fel van függesztve vagy ki van tiltva. Kapcsolat: support@hirjarat.hu.');
 if(hiba==='google')say('A Google-belépés nem sikerült. Próbáld újra, vagy lépj be e-maillel.');
 // A levélben kapott belépő link ide hoz (#belepo=…); a belépés csak a gombnyomásra történik meg,
 // hogy a levelezők automatikus linkellenőrzése ne használja el a linket.
