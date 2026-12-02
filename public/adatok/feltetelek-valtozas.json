@@ -1,6 +1,8 @@
 {
-  "verzio": "",
-  "hatalyos": "",
-  "dokumentumLenyomat": "",
-  "valtozasok": []
+  "verzio": "2026-12-02",
+  "hatalyos": "2026. december 2.",
+  "valtozasok": [
+    "Pontosítottuk a moderációt, a felfüggesztést, a kitiltást és a döntések felülvizsgálatának lehetőségét."
+  ],
+  "dokumentumLenyomat": "b52bedf5280af865495d8464ba042fc3a66a8670c969c11a3bc764e2393ee88b"
 }
