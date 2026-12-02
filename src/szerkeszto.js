@@ -13,7 +13,7 @@ function pick(object, keys) {
 
 function publicEdition(ed) {
   const stations = ed.stations.filter((s) => !s.draft).map((s) =>
-    pick(s, ['id', 'date', 'name', 'x', 'y', 'side', 'bend', 'summary', 'source', 'breaking', 'star', 'prev']));
+    pick(s, ['id', 'date', 'name', 'x', 'y', 'side', 'bend', 'summary', 'source', 'breaking', 'star', 'prev', 'individualId']));
   const draftIds = new Set(ed.stations.filter((s) => s.draft).map((s) => s.id));
   const lines = ed.lines.map((l) => ({
     ...pick(l, ['id', 'code', 'name', 'color', 'dashed', 'wps']),
