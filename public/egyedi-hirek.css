@@ -95,3 +95,11 @@
 .hj-rights-fields label.hj-rights-check{display:flex;align-items:flex-start;gap:8px}
 .hj-rights-check input{flex:0 0 auto;margin-top:3px}
 .hj-article-image figcaption a{text-decoration:underline;overflow-wrap:anywhere}
+
+/* Long headlines remain editable without widening the page. */
+.hj-title-field{display:grid;gap:5px;min-width:0}
+.hj-news-form #hj-news-title{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;height:52px;resize:none;white-space:pre;overflow-x:auto;overflow-y:hidden;line-height:1.45;scrollbar-width:thin;touch-action:pan-x pan-y;overscroll-behavior-x:contain;font-size:16px}
+.hj-title-field>.hint{margin:0;font-size:12px}
+.hj-title-scroll{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.hj-title-scroll[hidden]{display:none!important}
+.hj-title-scroll input[type="range"]{flex:1;min-width:0;width:100%;height:28px;touch-action:pan-x}
