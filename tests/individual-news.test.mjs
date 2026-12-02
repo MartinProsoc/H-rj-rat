@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cleanNews,readyNews,imagePath,addIndividualToSeo,individualApi} from '../src/individual-news.js';
+import {DatabaseSync} from 'node:sqlite';
+import {INDIVIDUAL_SCHEMA,cleanNews,readyNews,imagePath,newsImageIds,addIndividualToSeo,individualApi} from '../src/individual-news.js';
 import {articleDocument,newsSitemapXml,sitemapXml} from '../src/seo.js';
 
 const sample={name:'<Hír>',summary:'Összefoglaló',source:'https://example.com',date:'2026-12-02',category:'Közlekedés',image:'a'.repeat(64)};
@@ -27,4 +28,64 @@ test('public SEO projection is independent of the map',()=>{
 test('unauthenticated requests cannot access article editor',async()=>{
   const result=await individualApi({method:'GET'},{DB:{}},'/api/admin/individual-news',{admin:false,err:(status,message)=>({status,message})});
   assert.equal(result.status,403);
+});
+
+test('ordered article blocks, escaped captions and legacy content',()=>{
+  const id='12345678-1234-1234-1234-123456789012',b='b'.repeat(64),c='c'.repeat(64);
+  const blocks=[{type:'text',text:'Első bekezdés'},{type:'heading',text:'<Alcím>'},{type:'image',image:b,caption:'<script>rossz</script>',credit:'Fotós'},{type:'quote',text:'Idézet',credit:'Név'},{type:'gallery',images:[{image:c},{image:b}]},{type:'text',text:'Utolsó bekezdés'}];
+  const n=cleanNews({...sample,blocks,imageCaption:'Borító'});
+  assert.equal(readyNews(n),true);
+  assert.deepEqual(newsImageIds(n),[sample.image,b,c]);
+  assert.equal(n.summary,'Első bekezdés\n\n<Alcím>\n\nIdézet — Név\n\nUtolsó bekezdés');
+  const p=new Map();
+  const maps=addIndividualToSeo({editions:{}},p,[{...n,id,month:'2026-12',publishedAt:1000,modifiedAt:2000}]);
+  const html=articleDocument(maps,'/hirek/2026-12/egyedi-'+id,'https://hirjarat.hu',p).html;
+  assert.ok(html.includes('<h2 class="hj-article-heading">&lt;Alcím&gt;</h2>'));
+  assert.ok(html.includes('&lt;script&gt;rossz&lt;/script&gt;'));
+  assert.ok(!html.includes('<script>rossz</script>'));
+  assert.ok(html.includes('hj-gallery-track'));
+  assert.ok(html.includes('Fotó: Fotós'));
+  assert.ok(html.includes('/api/news-image/'+c));
+  assert.ok(html.indexOf('<p class="hj-article-text">Első bekezdés</p>')<html.indexOf('<h2 class="hj-article-heading">'));
+  assert.equal(cleanNews({...sample,blocks:[{type:'image',image:'javascript:bad'}]}),null);
+  assert.equal(cleanNews({...sample,blocks:Array.from({length:41},()=>({type:'text',text:'x'}))}),null);
+  assert.equal(cleanNews({...sample,blocks:[{type:'gallery',images:Array.from({length:11},()=>({image:b}))}]}),null);
+  assert.equal(cleanNews({...sample,blocks:Array.from({length:4},()=>({type:'gallery',images:Array.from({length:10},()=>({image:b}))}))}),null);
+  assert.equal(cleanNews({...sample,blocks:[{type:'text',text:'x'.repeat(12001)}]}),null);
+  assert.equal(readyNews(cleanNews({...sample,blocks:[{type:'image',image:b}]})),false);
+  assert.equal(cleanNews(sample).blocks,undefined);
+  assert.equal(cleanNews(sample).summary,sample.summary);
+});
+
+test('inline and gallery images remain private until publication',async()=>{
+  const sql=new DatabaseSync(':memory:');
+  sql.exec('CREATE TABLE editor_images(id TEXT PRIMARY KEY,jpeg BLOB NOT NULL)');
+  for(const x of INDIVIDUAL_SCHEMA)sql.exec(x);
+  const b='b'.repeat(64),c='c'.repeat(64),d='d'.repeat(64);
+  for(const id of [sample.image,b,c,d])sql.prepare('INSERT INTO editor_images VALUES (?,?)').run(id,new Uint8Array([255,216,255,217]));
+  class Statement{
+    constructor(s,args=[]){this.s=s;this.args=args}
+    bind(...args){return new Statement(this.s,args)}
+    async first(){return sql.prepare(this.s).get(...this.args)||null}
+    async all(){return {results:sql.prepare(this.s).all(...this.args)}}
+    async run(){return {meta:sql.prepare(this.s).run(...this.args)}}
+  }
+  const env={DB:{prepare:s=>new Statement(s)}};
+  const root='/api/admin/individual-news';
+  const request=(path,method,body,admin=true)=>individualApi({method},env,path,{admin,json:(data,status=200)=>({data,status}),err:(status,message)=>({status,message}),readJson:async()=>body});
+  const getImage=id=>request('/api/news-image/'+id,'GET',null,false);
+  const data={...sample,blocks:[{type:'text',text:'Cikk'},{type:'image',image:b},{type:'gallery',images:[{image:c}]}]};
+  let r=await request(root,'POST',{action:'draft',data});
+  assert.equal(r.status,200);let n=r.data.news,path=root+'/'+n.id;
+  for(const id of [sample.image,b,c])assert.equal((await getImage(id)).status,404);
+  r=await request(path,'PUT',{action:'publish',data,revision:n.revision});assert.equal(r.status,200);n=r.data.news;
+  for(const id of [sample.image,b,c])assert.equal((await getImage(id)).status,200);
+  const draft={...data,blocks:[{type:'text',text:'Új cikk'},{type:'image',image:d}]};
+  r=await request(path,'PUT',{action:'draft',data:draft,revision:n.revision});assert.equal(r.status,200);n=r.data.news;
+  assert.equal((await getImage(d)).status,404);assert.equal((await getImage(c)).status,200);
+  r=await request(path,'PUT',{action:'publish',data:draft,revision:n.revision});assert.equal(r.status,200);n=r.data.news;
+  assert.equal((await getImage(d)).status,200);assert.equal((await getImage(c)).status,404);
+  r=await request(path,'PUT',{action:'unpublish',data:draft,revision:n.revision});assert.equal(r.status,200);
+  assert.equal((await getImage(d)).status,404);
+  sql.close();
 });
