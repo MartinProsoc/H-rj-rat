@@ -1,11 +1,9 @@
 {
-  "verzio": "2026-12-01",
-  "hatalyos": "2026. december 1.",
+  "verzio": "2026-12-02",
+  "hatalyos": "2026. december 2.",
   "valtozasok": [
-    "Pontosítottuk, milyen belépési és visszaélés-megelőzési adatok keletkeznek, és hogyan törlődnek.",
-    "Leírtuk a tájékoztatók verziójelzését, a belépés utáni visszatérést és a megosztókártyák kezelését.",
-    "Pontosítottuk a hozzászólások szűrését, a hibajelzések tárolását és az e-mailes értesítések beállításait.",
-    "Frissítettük az adattovábbítási garanciákról és az adatvédelmi kérelmek határidejéről szóló tájékoztatást."
+    "Bevezettük a munkatársi szerepkörök és a fiókkorlátozások kezelését, valamint a módosítások naplózását.",
+    "Pontosítottuk a moderátorok és az adminisztrátor adat-hozzáférését, az előzetes hozzászólás-jóváhagyást és a nyilvános munkatársi jelvényeket."
   ],
-  "dokumentumLenyomat": "b18c6789f258e4b6ea62f84b09869e49a74069d5a4877b6cd02e2b6628942f28"
+  "dokumentumLenyomat": "bb9b144c32976b9a6c2d67965bd1b4e55add61a232a6d25827c8c18f099ed1e7"
 }
