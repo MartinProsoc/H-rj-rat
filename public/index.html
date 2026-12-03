@@ -89,7 +89,8 @@
   </div></div>
   </div>
   <aside id="explorerStory" class="explorer-story" aria-label="Kiválasztott hír" hidden>
-    <div class="explorer-story-head"><p id="explorerProgress" role="status"></p><button id="explorerClose" type="button" aria-label="Hírpanel bezárása"><span aria-hidden="true">×</span></button></div>
+    <div class="explorer-story-head"><button id="explorerHandle" class="sheet-handle" type="button" aria-label="Hírpanel nagyítása teljes képernyőre" aria-expanded="false" aria-controls="explorerStoryBody" aria-describedby="explorerSheetHelp"><span aria-hidden="true"></span></button><p id="explorerProgress" role="status"></p><button id="explorerClose" type="button" aria-label="Hírpanel bezárása"><span aria-hidden="true">×</span></button></div>
+    <p id="explorerSheetHelp" class="sr">A panel tetejét felfelé húzva teljes képernyőre nyílik, lefelé húzva bezárul. A fogantyúra koppintva is válthatsz a két méret között.</p>
     <div id="explorerStoryBody"></div>
     <nav class="explorer-story-nav" aria-label="Hírek közötti léptetés"><button id="explorerPrev" type="button">← Előző</button><button id="explorerNext" type="button">Következő →</button></nav>
   </aside>
