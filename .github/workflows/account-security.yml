@@ -1,0 +1,30 @@
+name: Account security regression tests
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'tests/**'
+      - '.github/workflows/account-security.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'tests/**'
+      - '.github/workflows/account-security.yml'
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/account-security.test.mjs tests/account-access.test.mjs tests/incident-report.test.mjs tests/compliance.test.mjs
+      - run: node tests/policy-notice.cjs
