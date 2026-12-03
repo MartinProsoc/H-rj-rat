@@ -62,8 +62,8 @@ window.HJArticleBlocks=function({upload,change,status}){
      const remove=btn('Törlés',()=>{if(locked)return;if(!confirm('Törlöd ezt a blokkot?'))return;blocks.splice(i,1);dirty();render()},'Blokk törlése');remove.className='danger';
      actions.append(up,down,remove);row.append(label,actions);card.append(row);
      if(b.type==='text'||b.type==='heading'||b.type==='quote'){
-       card.append(field(b.type==='heading'?'Alcím':b.type==='quote'?'Idézet szövege':'Bekezdés',b,'text',b.type==='heading'?180:12000,b.type!=='heading',b.type==='heading'?'Írj alcímet…':'Írj ide…'));
-       if(b.type==='quote')card.append(field('Kitől származik az idézet?',b,'credit',300));
+       card.append(field(b.type==='heading'?'Alcím':b.type==='quote'?'Idézet szövege':'Bekezdés',b,'text',b.type==='heading'?180:12000,b.type!=='heading',b.type==='heading'?'Írj alcímet…':b.type==='quote'?'Idézet idézőjelek nélkül…':'Írj ide…'));
+       if(b.type==='quote')card.append(el('p','hint','Az idézőjeleket a cikkoldal automatikusan hozzáadja.'),field('Kitől származik az idézet?',b,'credit',300));
      }else if(b.type==='image')card.append(photoFields(b,i));
      else if(b.type==='gallery'){
        b.images.forEach((p,j)=>{

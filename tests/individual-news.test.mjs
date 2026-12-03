@@ -191,3 +191,26 @@ test('reader preview requires permission, renders the saved draft and never chan
  assert.ok(!unpublishedHtml.includes('Közzétéve:'));
  sql.close();
 });
+
+test('editorial quote marks and separated photo attribution',()=>{
+ const id='12345678-1234-1234-1234-123456789012',p=new Map();
+ const n=cleanNews({...sample,imageCaption:'Képaláírás <teszt>',imageCredit:'Fotós',imageRights:{license:'ccby',sourceUrl:'https://example.com/photo',changes:'Vágás',confirmed:true},blocks:[{type:'quote',text:'Szöveg <teszt>',credit:'Név <teszt>'},{type:'quote',text:'„Régi idézet”'},{type:'quote',text:'“Másik idézet”'},{type:'quote',text:'Azt mondta: „belső idézet”'},{type:'image',image:'b'.repeat(64),credit:'Másik fotós'}]});
+ const maps=addIndividualToSeo({editions:{}},p,[{...publicNews(n),id,month:'2026-12',publishedAt:1000,modifiedAt:2000}]);
+ for(const preview of [false,true]){
+  const html=articleDocument(maps,'/hirek/2026-12/egyedi-'+id,'https://hirjarat.hu',p,{preview}).html;
+  assert.ok(html.includes('<p>„Szöveg &lt;teszt&gt;”</p>'));
+  assert.ok(html.includes('<cite>Név &lt;teszt&gt;</cite>'));
+  assert.ok(html.includes('<p>„Régi idézet”</p>'));
+  assert.ok(html.includes('<p>„Másik idézet”</p>'));
+  assert.ok(html.includes('<p>„Azt mondta: „belső idézet””</p>'));
+  assert.ok(html.includes('class="hj-photo-caption">Képaláírás &lt;teszt&gt;'));
+  assert.ok(html.includes('class="hj-photo-credit">Fotó: Fotós'));
+  assert.ok(html.includes('class="hj-photo-meta"'));
+  assert.ok(html.includes('https://creativecommons.org/licenses/by/4.0/'));
+  assert.ok(html.includes('https://example.com/photo'));
+  assert.ok(html.includes('Módosítás: Vágás'));
+  assert.ok(!html.includes('Webes megjelenítéshez tömörítve'));
+  assert.ok(!html.includes('a hírkártyán vágott nézetben'));
+ }
+ assert.equal(n.blocks[1].text,'„Régi idézet”');
+});

@@ -43,7 +43,7 @@ async function evaluate(expression){const r=await cdp('Runtime.evaluate',{expres
 async function until(expression){for(let i=0;i<150;i++){if(await evaluate(expression))return;await delay(30)}throw new Error('Várakozás lejárt: '+expression)}
 async function click(selector){await evaluate(`{const target=document.querySelector(${JSON.stringify(selector)});if(target.click)target.click();else target.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}`)}
 let navigation=0;
-async function load(suffix=''){const url=new URL(base+suffix);url.searchParams.set('_check',++navigation);await cdp('Page.navigate',{url:url.href});await until("document.querySelectorAll(':is(#cards,#explorerStoryBody) > .card').length>0");await delay(150);await evaluate("document.querySelector('.policy-notice[open] button')?.click()");await delay(30)}
+async function load(suffix=''){const url=new URL(base+suffix);url.searchParams.set('_check',++navigation);await cdp('Page.navigate',{url:url.href});await until("document.querySelectorAll(':is(#cards,#explorerStoryBody) > .card').length>0");await delay(150)}
 async function screenshot(name){const r=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(output,name),Buffer.from(r.data,'base64'))}
 async function swipe(selector,dx,dy,cancel=false,hold=0,steps=6){
  const p=await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
@@ -57,13 +57,17 @@ let base;
  server.listen(0,'127.0.0.1');await once(server,'listening');base='http://127.0.0.1:'+server.address().port;
  const profile=fs.mkdtempSync(path.join(output,'chrome-'));
  chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
- const portFile=path.join(profile,'DevToolsActivePort');for(let i=0;i<150&&!fs.existsSync(portFile);i++)await delay(40);
+ const portFile=path.join(profile,'DevToolsActivePort');for(let i=0;i<500&&!fs.existsSync(portFile);i++)await delay(40);
  assert.ok(fs.existsSync(portFile),'A Chrome debugger nem indult el');
  const port=fs.readFileSync(portFile,'utf8').split('\n')[0];
  const targets=await (await fetch('http://127.0.0.1:'+port+'/json')).json();
  ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);await once(ws,'open');
  ws.addEventListener('message',e=>{const msg=JSON.parse(e.data);if(msg.id){const p=pending.get(msg.id);if(p){pending.delete(msg.id);msg.error?p.reject(new Error(JSON.stringify(msg.error))):p.resolve(msg.result)}}else if(msg.method==='Runtime.exceptionThrown')errors.push(msg.params.exceptionDetails)});
  await cdp('Page.enable');await cdp('Runtime.enable');
+ // Map interaction tests use a returning reader. The policy dialog is tested separately
+ // by tests/policy-notice.cjs; don't race its asynchronous document downloads.
+ const policySeen=Object.fromEntries(['adatvedelem','feltetelek'].map(name=>['/'+name+'.html',JSON.parse(fs.readFileSync(path.join(publicDir,'adatok',name+'-valtozas.json'),'utf8')).verzio]));
+ await cdp('Page.addScriptToEvaluateOnNewDocument',{source:'if(location.origin==='+JSON.stringify(base)+')localStorage.setItem("hj-policy-seen-v2",'+JSON.stringify(JSON.stringify(policySeen))+');'});
  await cdp('Emulation.setFocusEmulationEnabled',{enabled:true});
  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
  await load();await evaluate('document.fonts.ready');
@@ -262,4 +266,4 @@ let base;
  assert.deepEqual(errors,[],'Nincs JavaScript-kivétel');
  console.log('PASS: aktív fókuszú vezetett utazás indítás/végigléptetés/befejezés; mobilpanel visszapattanása, tartalom tetejéről lehúzás, teljes képernyő, koppintás, billentyűzet, szöveggörgetés, háttér/fókusz; mentés/visszavonás, social/hibajelzés, szűrés, nagyítás, anchor/SEO link, 1648/1440/1280/1024/768/412/390/360/320px világos/sötét.');
  console.log('Képek: '+output+(process.env.HJ_MAP_DATA?' (valódi nyilvános adatok)':' (izolált tesztadatok)'));
-})().catch(async e=>{console.error(e);if(ws)console.error(await evaluate("({url:location.href,story:document.querySelector('#explorerStory')?.outerHTML})"));process.exitCode=1}).finally(async()=>{if(ws){try{await cdp('Browser.close')}catch{}ws.close()}if(chrome)chrome.kill();server.close()});
+})().catch(async e=>{console.error(e);if(ws)console.error(await evaluate("({url:location.href,focus:document.activeElement?.outerHTML?.slice(0,500),policyOpen:!!document.querySelector('.policy-notice[open]'),story:document.querySelector('#explorerStory')?.outerHTML})"));process.exitCode=1}).finally(async()=>{if(ws){try{await cdp('Browser.close')}catch{}ws.close()}if(chrome)chrome.kill();server.close()});

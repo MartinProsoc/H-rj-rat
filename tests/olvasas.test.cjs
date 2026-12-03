@@ -37,20 +37,24 @@ async function cdp(method,params={}){const id=++seq;const result=new Promise((re
 async function evaluate(expression){const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw new Error(JSON.stringify(r.exceptionDetails));return r.result.value}
 async function until(expression){for(let i=0;i<150;i++){if(await evaluate(expression))return;await delay(30)}throw new Error('Várakozás lejárt: '+expression)}
 async function click(selector){await evaluate(`{const target=document.querySelector(${JSON.stringify(selector)});if(target.click)target.click();else target.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}`)}
-async function load(suffix=''){await cdp('Page.navigate',{url:base+suffix});await until("document.querySelectorAll(':is(#cards,#explorerStoryBody) > .card').length>0");await delay(150);await evaluate("document.querySelector('.policy-notice[open] button')?.click()");await delay(30)}
+async function load(suffix=''){await cdp('Page.navigate',{url:base+suffix});await until("document.querySelectorAll(':is(#cards,#explorerStoryBody) > .card').length>0");await delay(150)}
 async function screenshot(name){const r=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});fs.writeFileSync(path.join(output,name),Buffer.from(r.data,'base64'))}
 let base;
 (async()=>{
  server.listen(0,'127.0.0.1');await once(server,'listening');base='http://127.0.0.1:'+server.address().port;
  const profile=fs.mkdtempSync(path.join(output,'chrome-'));
  chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
- const portFile=path.join(profile,'DevToolsActivePort');for(let i=0;i<150&&!fs.existsSync(portFile);i++)await delay(40);
+ const portFile=path.join(profile,'DevToolsActivePort');for(let i=0;i<500&&!fs.existsSync(portFile);i++)await delay(40);
  assert.ok(fs.existsSync(portFile),'A Chrome debugger nem indult el');
  const port=fs.readFileSync(portFile,'utf8').split('\n')[0];
  const targets=await (await fetch('http://127.0.0.1:'+port+'/json')).json();
  ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);await once(ws,'open');
  ws.addEventListener('message',e=>{const msg=JSON.parse(e.data);if(msg.id){const p=pending.get(msg.id);if(p){pending.delete(msg.id);msg.error?p.reject(new Error(JSON.stringify(msg.error))):p.resolve(msg.result)}}else if(msg.method==='Runtime.exceptionThrown')errors.push(msg.params.exceptionDetails)});
  await cdp('Page.enable');await cdp('Runtime.enable');
+ // Map interaction tests use a returning reader. The policy dialog is tested separately
+ // by tests/policy-notice.cjs; don't race its asynchronous document downloads.
+ const policySeen=Object.fromEntries(['adatvedelem','feltetelek'].map(name=>['/'+name+'.html',JSON.parse(fs.readFileSync(path.join(publicDir,'adatok',name+'-valtozas.json'),'utf8')).verzio]));
+ await cdp('Page.addScriptToEvaluateOnNewDocument',{source:'if(location.origin==='+JSON.stringify(base)+')localStorage.setItem("hj-policy-seen-v2",'+JSON.stringify(JSON.stringify(policySeen))+');'});
  await cdp('Emulation.setFocusEmulationEnabled',{enabled:true});
  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});
  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
