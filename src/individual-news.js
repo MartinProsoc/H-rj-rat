@@ -31,7 +31,8 @@ export function cleanRights(v){
 export function rightsReady(credit,r){
   if(!r||!r.confirmed||!Object.prototype.hasOwnProperty.call(IMAGE_LICENSES,r.license)||!credit?.trim())return false;
   if(r.license!=='own'&&!r.sourceUrl)return false;
-  if(['permission','other','pd'].includes(r.license)&&!r.proof?.trim())return false;
+  if(r.license==='permission'&&!r.proof?.trim()&&!proofId.test(r.proofFile||''))return false;
+  if(['other','pd'].includes(r.license)&&!r.proof?.trim())return false;
   if(r.license==='other'&&!r.licenseUrl)return false;
   return true;
 }
