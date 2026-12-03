@@ -22,6 +22,7 @@ window.HJImageRights={
    if(area)input.rows=3;
    input.addEventListener('input',()=>{r[key]=input.value;reset();change()});label.append(input);fields.append(label);return {label,input};
   }
+  field('Jogosult / engedélyt adó szervezet (belső adat)', 'holder',300);
   const source=field('Eredeti kép adatlapja / forrás URL-je', 'sourceUrl',2000);
   const license=field('Licenc vagy nyilvános engedély URL-je','licenseUrl',2000);
   const changes=field('Módosítások (pl. vágás, színkorrekció)','changes',300);
