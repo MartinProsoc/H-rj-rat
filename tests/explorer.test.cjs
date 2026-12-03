@@ -149,6 +149,10 @@ let base;
        assert.equal(await evaluate("document.querySelector('#explorerStoryBody').scrollWidth<=document.querySelector('#explorerStoryBody').clientWidth+1"),true,'A mobilos hírpanelen belül sincs vízszintes görgetés');
        if(width===390){
          const selected=await evaluate("document.querySelector('#explorerStoryBody .card').id");
+         await evaluate("document.querySelector('#map a.stn').focus({preventScroll:true})");
+         assert.equal(await evaluate("!document.querySelector('#explorerStory').hidden && document.querySelector('#explorerStoryBody .card').id"),selected,'Másik megálló fókusza nem csukja be a megnyitott panelt');
+         await evaluate("document.querySelector('#explorerHandle').focus({preventScroll:true})");
+         assert.equal(await evaluate("getComputedStyle(document.querySelector('#explorerStory')).animationName"),'none','A panel nem indít újra belépő animációt gesztus végén');
          const partial=await evaluate("document.querySelector('#explorerStory').getBoundingClientRect().height*.48");
          await swipe('#explorerHandle',0,partial,false,180);
          assert.equal(await evaluate("!document.querySelector('#explorerStory').hidden && !document.querySelector('#explorerStory').classList.contains('sheet-expanded') && document.querySelector('#explorerStory').style.transform===''"),true,'A félúton elengedett lassú lehúzás visszapattan, nem tünteti el a panelt');
@@ -222,6 +226,15 @@ let base;
  }
  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'},{name:'prefers-reduced-motion',value:'no-preference'}]});
  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await load();await click(selectLink(second));await delay(220);
+ // Androidon a böngészősáv magasságváltozása nem szakíthatja meg a fogantyú húzását.
+ const start=await evaluate("(()=>{const r=document.querySelector('#explorerHandle').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+ await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
+ await cdp('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:start.x,y:start.y+40}]});
+ await until("document.querySelector('#explorerStory').classList.contains('sheet-dragging')");
+ await evaluate("window.dispatchEvent(new Event('resize'))");
+ assert.equal(await evaluate("document.querySelector('#explorerStory').classList.contains('sheet-dragging')"),true,'Azonos szélességű resize nem szakítja meg a húzást');
+ await cdp('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});await delay(220);
+ assert.equal(await evaluate("!document.querySelector('#explorerStory').hidden && document.querySelector('#explorerStory').style.transform===''"),true,'Megszakított húzás után tiszta panelállapot');
  await swipe('#explorerHandle',0,160,false,180);
  assert.equal(await evaluate("!document.querySelector('#explorerStory').hidden && document.querySelector('#explorerStory').style.transform===''"),true,'Normál animációval is visszapattan a megállított lehúzás');
  await swipe('#explorerStoryBody',0,180,false,0,2);
