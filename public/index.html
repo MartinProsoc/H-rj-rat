@@ -8,6 +8,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Hírjárat – Magyarországi és nemzetközi hírek metrótérképen</title>
 <meta name="google-site-verification" content="LBM0wJkRoDoz6a2uFWscr2_P-W3GwRgtjzkzQ68POWk">
 <meta name="description" content="Magyarországi és nemzetközi hírek havi összefoglalója interaktív metrótérképen. A legfontosabb események röviden, forrásmegjelöléssel.">
@@ -51,23 +52,29 @@
     <p id="subtitle">A témák a vonalak, a hírek a megállók.</p>
     <span class="badge" id="badge" hidden></span>
     <p class="notice older" id="older" hidden>Ez egy korábbi járat. <a id="olderLink" href="/">A legfrissebb térkép →</a></p>
-    <div class="months" id="monthsBox" hidden>
-      <label for="months">Korábbi térképek</label>
-      <select id="months"></select>
-    </div>
   </section>
 
   <section id="explorer" class="explorer" aria-label="A hónap felfedezése" tabindex="-1">
-  <div class="explorer-topics"><ul class="legend" id="legend" aria-label="Témaszűrők"></ul></div>
+  <div class="explorer-topics">
+    <div class="months" id="monthsBox" hidden>
+      <label for="months">Hónap</label>
+      <select id="months"></select>
+    </div>
+    <div class="mobile-topics">
+      <label for="mobileTopic">Téma</label>
+      <select id="mobileTopic"><option value="">Minden téma</option></select>
+    </div>
+    <ul class="legend" id="legend" aria-label="Témaszűrők"></ul>
+  </div>
   <div class="explorer-layout">
   <div class="explorer-map">
   <div class="maprow" id="mapHint">
-    <p class="hint">Válassz megállót, és olvasd el a hírt itt, a térkép mellett.</p>
+    <p class="hint"><span class="desktop-map-hint">Válassz megállót, és olvasd el a hírt itt, a térkép mellett.</span><span class="mobile-map-hint">Válassz megállót, vagy nagyíts a + jellel.</span></p>
     <div class="map-controls" role="group" aria-label="Térkép nagyítása">
       <button type="button" id="mapZoomOut" aria-label="Térkép kicsinyítése" disabled>−</button>
       <button type="button" id="mapZoomReset" aria-label="Teljes térkép visszaállítása">100%</button>
       <button type="button" id="mapZoomIn" aria-label="Térkép nagyítása">+</button>
-      <button class="zoombtn" type="button" id="zoomBtn" hidden aria-label="Térkép teljes képernyőn">⤢</button>
+      <button class="zoombtn" type="button" id="zoomBtn" hidden aria-label="Térkép teljes képernyőn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
     </div>
   </div>
   <div class="map" id="map"><div class="map-wait" role="status">
