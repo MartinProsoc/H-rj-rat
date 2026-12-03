@@ -19,7 +19,7 @@ export async function incidentApi(req,env,path,{json,err,readJson,admin}){
  if(!admin)return err(403,'Nincs jogosultságod.');
  const db=env.DB,root='/api/admin/privacy-incidents',method=req.method;
  if(path===root&&method==='GET'){
-  const {results}=await db.prepare('SELECT * FROM privacy_incidents ORDER BY updated_at DESC LIMIT 500').all();
+  const {results}=await db.prepare('SELECT * FROM privacy_incidents ORDER BY updated_at DESC').all();
   return json({incidents:results.map(unpack)});
  }
  const m=path.match(/^\/api\/admin\/privacy-incidents\/([a-f0-9-]{36})(\/history)?$/);
