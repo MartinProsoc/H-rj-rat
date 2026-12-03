@@ -78,13 +78,16 @@
   <section id="testmail" hidden>
     <h2>Tesztlevél</h2>
     <div class="card">
-      <p class="hint">Ugyanaz a levél, ami élesben kimegy, de csak erre az egy címre, „[Teszt]” jelöléssel. A benne lévő linkek nem élesek.</p>
+      <p class="hint">Ugyanaz a levél, ami élesben kimegy, de csak erre az egy címre, „[Teszt]” jelöléssel. A teszt belépő link nem használható belépésre; a biztonsági tesztlevelek normál fiókbiztonsági oldalra mutatnak, és nem jelentenek tényleges eseményt.</p>
       <div class="mailedit"><label>Címzett<input type="email" id="testmailTo" autocomplete="email"></label></div>
       <div class="row">
         <button class="btn ghost" type="button" data-kind="terkep">Új havi térkép</button>
         <button class="btn ghost" type="button" data-kind="belepes">Belépő link</button>
         <button class="btn ghost" type="button" data-kind="adatvedelem">Adatvédelmi változás</button>
         <button class="btn ghost" type="button" data-kind="inaktiv">Inaktív fiók</button>
+        <button class="btn ghost" type="button" data-kind="biztonsag-siker">Biztonság · sikeres belépés</button>
+        <button class="btn ghost" type="button" data-kind="biztonsag-riasztas">Biztonság · figyelmeztetés</button>
+        <button class="btn ghost" type="button" data-kind="biztonsag-kikapcsolas">Biztonság · 2FA kikapcsolva</button>
       </div>
       <p class="hint" id="testmailState" role="status"></p>
     </div>
