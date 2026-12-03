@@ -82,7 +82,7 @@ function articleDocument(maps,path,origin,publication=new Map(),{preview=false}=
   const published=isoDate(p?.published_at),modified=isoDate(p?.modified_at);
   const schema={'@context':'https://schema.org','@type':published&&source?'NewsArticle':'Article',headline:name,description:oneLine(summary),articleBody:summary,inLanguage:'hu',mainEntityOfPage:canonical,publisher:{'@type':'Organization',name:'Hírjárat',url:origin+'/',logo:{'@type':'ImageObject',url:origin+'/apple-touch-icon.png'}}};
   const author=oneLine(s.individual?s.author:'')||'Hírjárat';
-  schema.author=author==='Hírjárat'?{'@type':'Organization',name:'Hírjárat',url:origin+'/rolunk#szerkesztoseg'}:{'@type':'Person',name:author};
+  schema.author=Array.isArray(s.authorProfiles)&&s.authorProfiles.length?author.split(',').map(n=>n.trim()).filter(Boolean).map(name=>({'@type':'Person',name})):author==='Hírjárat'?{'@type':'Organization',name:'Hírjárat',url:origin+'/rolunk#szerkesztoseg'}:{'@type':'Person',name:author};
   // Third-party web publication permission is not necessarily social-media permission.
   const exportPhoto=!preview&&image&&s.imageRights?.license==='own'&&oneLine(s.imageCredit)&&oneLine(s.imageCredit).length<=160?image:'';
   const exportDate=published?publicationLabel(p.published_at):oneLine(s.date);
