@@ -121,3 +121,19 @@ test('publish rejects unverified images before touching the database',async()=>{
  assert.equal(result.status,400);
  assert.match(result.message,/Borítókép/);
 });
+
+test('explicit public author and Instagram export are escaped; legacy author remains Hírjárat',()=>{
+ const id='12345678-1234-1234-1234-123456789012',p=new Map();
+ const makeHtml=n=>articleDocument(addIndividualToSeo({editions:{}},p,[{...n,id,month:'2026-12',publishedAt:1000,modifiedAt:2000}]),'/hirek/2026-12/egyedi-'+id,'https://hirjarat.hu',p).html;
+ const n=cleanNews({...sample,author:'  Teszt  <Név>  ',imageCredit:'Fotós',imageRights:{license:'own',confirmed:true}});
+ assert.equal(n.author,'Teszt <Név>');
+ const html=makeHtml(publicNews(n));
+ assert.ok(html.includes('<strong>Teszt &lt;Név&gt;</strong>'));
+ assert.ok(html.includes('data-author="Teszt &lt;Név&gt;"'));
+ assert.ok(html.includes('data-photo="/api/news-image/'+sample.image+'"'));
+ assert.ok(html.includes('/cikk-instagram.js'));
+ assert.ok(html.includes('"@type":"Person"'));
+ assert.ok(makeHtml(cleanNews(sample)).includes('data-author="Hírjárat"'));
+ assert.ok(makeHtml(cleanNews({...sample,imageRights:{license:'ccby'}})).includes('data-photo=""'));
+ assert.equal(cleanNews({...sample,author:'a'.repeat(120)}).author.length,100);
+});
