@@ -423,6 +423,7 @@ async function api(req, env, url) {
     const id = await sha256(token);
     // Atomi felhasználás: párhuzamos kérés sem válthatja be kétszer ugyanazt a linket.
     const row = await env.DB.prepare('DELETE FROM login_tokens WHERE id = ? AND expires_at > ? RETURNING email').bind(id, now()).first();
+    await env.DB.prepare('DELETE FROM login_tokens WHERE expires_at <= ?').bind(now()).run();
     if (!row) return err(410, 'Ez a belépő link lejárt vagy már felhasználták. Kérj egy újat.');
     const user = await accessUser(env, await upsertUser(env, { email: row.email }));
     if (isBlocked(user) && !isAdmin(env,user)) return err(403, blockedMessage(user));
