@@ -8,3 +8,12 @@
 
 /adatok/*
   Cache-Control: public, max-age=300
+
+/biztonsag
+  Cache-Control: private, no-store
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex
+/biztonsag.html
+  Cache-Control: private, no-store
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex

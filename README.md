@@ -109,3 +109,11 @@ A `/megfeleles.html` oldal a hírszerkesztőből és a moderációs központból
 Az incidensnyilvántartást csak adminisztrátor érheti el. Incidens rögzítése, módosítása, története, JSON-exportja és a 72 órás viszonyítási időpont elérhető; külső bejelentést nem küld automatikusan. Éles adatmegőrzés és a kézi törlési eljárás: `docs/adatkezeles-belso.md`. A GDPR 30. cikk szerinti nyilvántartás előkészített változata: `docs/adatkezelesi-nyilvantartas.md`. A nyilvános szerkesztőségi alapelvek: `/szerkesztosegi-alapelvek`.
 
 Célzott regressziós teszt: `node --test tests/compliance.test.mjs`. Az éles D1 és a hozzáférések deploy után ellenőrizendők.
+
+## Fiókbiztonság / 2FA – kötelező élesítési lépés
+
+**Merge előtt** hozz létre az éles Cloudflare Workerben egy Secret típusú `MFA_ENCRYPTION_KEY` változót. A saját gépeden, Pythonban generálj véletlen 32 bájtos kulcsot: `python -c "import secrets; print(secrets.token_hex(32))"`. A 64 hexadecimális karaktert kizárólag a Worker Secret mezőjébe illeszd. Biztonságos, külön helyen őrizd a kulcsot; ne commitold, ne küldd el e-mailben/chatben. A meglévő MFA-kulcsok miatt ne forgasd át adatmigráció nélkül. Ha hiányzik a kulcs, a munkatársi fiókok a második lépésnél nem tudnak belépni.
+
+A Hírjárat a következő belépésnél az adminisztrátoroktól, szerkesztőktől, moderátoroktól TOTP beállítást vagy ellenőrzést kér. Olvasók: Fiókom → Biztonsági beállítások. Menteni kell a tíz egyszer használható helyreállítási kódot. Új telefon: friss teljes belépés (helyreállítási kód is használható) → Hitelesítő alkalmazás cseréje. Az adminisztrátori munkamenetek 12 órásak, az olvasóiak legfeljebb 90 naposak; az eszközök távolról kijelentkeztethetők. A biztonsági értesítések a szolgáltatási e-mail-küldésen keresztül, korlátozott gyakorisággal érkeznek.
+
+Tesztelés: `node --test tests/account-security.test.mjs tests/account-access.test.mjs tests/incident-report.test.mjs` (Node 22+). Az előnézeti Workerben nincs éles D1. Élesítés után külön ellenőrizd az e-mailes és Google-belépést, QR-olvasást, helyreállítást, a munkatársi hozzáférések megtagadását második faktor nélkül, a munkamenet-lezárást és a biztonsági levelek kézbesítését.

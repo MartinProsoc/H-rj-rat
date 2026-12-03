@@ -68,7 +68,7 @@ export async function accessApi(req,env,url,user,{isAdmin,json,err,readJson}){
     'INSERT INTO account_access (user_id,role,blocked_until,reason,revision) SELECT ?,?,?,?,? WHERE ? IS NULL OR EXISTS (SELECT 1 FROM account_access WHERE user_id=? AND revision=?) ON CONFLICT(user_id) DO UPDATE SET role=excluded.role,blocked_until=excluded.blocked_until,reason=excluded.reason,revision=excluded.revision WHERE account_access.revision=?'
   ).bind(target.id,role,until,reason,revision,target.revision,target.id,target.revision,target.revision).run();
   if(!result.meta.changes)return err(409,'A fiókot közben módosították.');
-  if(action==='ban'||action==='suspend')await db.prepare('DELETE FROM sessions WHERE user_id=?').bind(target.id).run();
+  if(action==='ban'||action==='suspend'||action==='role')await db.batch([db.prepare('DELETE FROM sessions WHERE user_id=?').bind(target.id),db.prepare('DELETE FROM session_security WHERE user_id=?').bind(target.id)]);
   await db.prepare('INSERT INTO account_access_log (actor,target,action,detail,created_at) VALUES (?,?,?,?,?)').bind(user.id,target.id,action,JSON.stringify({role,until,reason}),Date.now()).run();
   return json({ok:true});
 }

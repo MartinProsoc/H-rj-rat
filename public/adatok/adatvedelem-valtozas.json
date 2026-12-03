@@ -1,14 +1,15 @@
 {
-  "verzio": "2026-12-03.2",
+  "verzio": "2026-12-03.3",
   "hatalyos": "A felülvizsgált szöveg közzétételétől.",
   "valtozasok": [
     "Pontosítottuk a fióktörlést, a naplózott adatokat, a mentéseket, az értesítők működését és a szolgáltatók szerepét.",
     "Az új havi térképek értesítője külön, önkéntes feliratkozáshoz kötött. A régi automatikus beállítás nem jogosít küldésre; a hozzájárulás időpontját és verzióját rögzítjük, és a leiratkozáskor töröljük az aktív hozzájárulási rekordot.",
     "Az értesítések külön érdemi verzióhoz kötődnek; a kisebb szövegjavítások nem indítanak új értesítést.",
-    "Az adatvédelmi incidensnyilvántartás és a képfelhasználási engedélyeket igazoló dokumentumok kezelésének célját, hozzáférését és megőrzési feltételeit ismertetjük."
+    "Az adatvédelmi incidensnyilvántartás és a képfelhasználási engedélyeket igazoló dokumentumok kezelésének célját, hozzáférését és megőrzési feltételeit ismertetjük.",
+    "A munkatársi fiókoknál kötelező, az olvasóknál választható kétlépcsős azonosítás, a helyreállítási kódok, a munkamenetkezelés és a biztonsági értesítések adatkezelését ismertetjük."
   ],
-  "dokumentumLenyomat": "fc0e6857e37b8d3135f9693fb9f7d115f8d9a63feef261ca0b5f9714f446fae4",
-  "revizio": "2026-12-03.2",
+  "dokumentumLenyomat": "ee0f54e3112fb9ead118d3264963c89cabed33eae8eb31bb777d0a96365879cd",
+  "revizio": "2026-12-03.3",
   "kategoria": "erdemi",
-  "megjegyzes": "Képfelhasználási igazolások és incidensnyilvántartás"
+  "megjegyzes": "Kétlépcsős azonosítás és munkamenetbiztonság"
 }

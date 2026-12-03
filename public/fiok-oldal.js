@@ -6,7 +6,7 @@ HJ.me().then(function(u){
   if(!u){$('anon').hidden=false;return}
   // Ha egy megállótól jött belépni, oda visszük vissza.
   var back=null;try{back=localStorage.getItem('hj_return');localStorage.removeItem('hj_return')}catch(e){}
-  if(back&&back.charAt(0)==='/'&&back.charAt(1)!=='/'&&back.indexOf('/belepes')!==0&&back.indexOf('/fiok')!==0){location.replace(back);return}
+  if(back&&back.startsWith('/')&&!back.startsWith('//')&&!back.includes('\\')&&new URL(back,location.origin).origin===location.origin&&back.indexOf('/belepes')!==0&&back.indexOf('/fiok')!==0){location.replace(back);return}
   $('account').hidden=false;
   $('who').textContent='Belépve: '+(u.email||'Google-fiók')+(u.google?' (Google)':'');
   $('name').value=u.name; renderNewsletter(u.notify, !!u.email);
