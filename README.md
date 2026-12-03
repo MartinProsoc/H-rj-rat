@@ -41,7 +41,7 @@ Olvasói funkciók: mobilon a teljes képernyős nagyító 200%-ról indul; a je
 
 A belépett olvasók hibajelzéseket küldhetnek (legfeljebb 1000 karakter, óránként 10). A Moderálás oldalon a szerkesztő látja és megoldottnak jelölheti őket; a napi feladat 90 nap után törli, a fióktörlés azonnal eltávolítja őket. Az adatbázistábla automatikusan létrejön.
 
-A tájékoztatók felugró értesítőjében kézzel megírt összefoglaló jelenik meg. Az adatvédelemhez a `public/adatok/adatvedelem-valtozas.json`, a feltételekhez a `public/adatok/feltetelek-valtozas.json` fájl `valtozasok` listáját szerkeszd. Utána a projekt gyökeréből futtasd: `python scripts/policy-summary.py adatvedelem` vagy `python scripts/policy-summary.py feltetelek`. Ez a jelenlegi dokumentumhoz köti a listát. A dokumentum és a hozzá kötött JSON együtt kerüljön közzétételre. Hiányzó, hibás vagy más szöveghez tartozó összefoglalónál az értesítő továbbra is megjelenik, de csak a teljes dokumentum hivatkozásával. Az összefoglaló módosítása önmagában nem számít új dokumentumváltozatnak. A böngésző a dokumentum teljes szövegét már nem tárolja, a korábbi szövegmásolatot az értesítő bezárásakor eltávolítja.
+A jogi dokumentumok verziózásáról lásd a `docs/adatkezeles-belso.md` dokumentumot. A `revizio` minden törzsszöveg-módosításkor változik; a `verzio` csak érdemi módosításkor. A dokumentumlenyomat kizárólag az összefoglaló integritását ellenőrzi.
 
 A **teljes webes térképszerkesztő** a Fiókom oldalról érhető el (`/szerkeszto.html`, az `ADMIN_EMAILS`-ben szereplő fiókokkal). Itt készül a térkép, a carousel, a rendkívüli sztori és a Reels-videó. A mentés automatikus, a szerkesztői képekkel együtt. Korábbi JSON-mentést a fejlécből tölthetsz be. A **Közzététel → Weboldal** panel gombja teszi láthatóvá a megállókat vagy frissíti az élő térképet. A szerkesztői képek és a félkész megállók a munkapéldányban maradnak.
 
@@ -81,7 +81,7 @@ A `src/szuro.js` figyeli a durva és gyűlöletkeltő szavakat (magyarul és ang
 
 ## Az adatkezelési tájékoztató módosítása
 
-A weboldal a `tajekoztato.js` segítségével az adatkezelési tájékoztató és a felhasználási feltételek `<main>` szövegének változását automatikusan felismeri. Az első látogatáskor bemutatja a dokumentumokat, később csak a megváltozottakat jelzi egy bezárható ablakban. A bezárás a böngésző helyi tárolójában jegyzi meg a látott változatot; ez értesítés, nem jogi hozzájárulás. Másik böngészőben, törölt vagy tiltott helyi tárolóval az ablak újra megjelenhet. A dokumentumok saját oldalain nincs felugró ablak. Újabb tájékoztató a `tajekoztato.js` dokumentumlistájában adható hozzá. Az e-mailes értesítés alábbi folyamata ettől függetlenül működik.
+A `tajekoztato.js` kizárólag a manifestben szereplő érdemi értesítési verziót figyeli, nem a szöveg lenyomatát. Első látogatáskor tájékoztat, később csak új értesítési verzió esetén. A bezárás helyi megjegyzés, nem hozzájárulás. A korábbi szövegek a `/jogi-elozmenyek` oldalon érhetők el.
 
 1. Írd át a `public/adatvedelem.html`-t, és benne a „Hatályos:” dátumot.
 2. A `public/adatok/adatvedelem-valtozas.json`-ban írd át a `verzio`-t (pl. a mai dátumra), a `hatalyos` dátumot, és a `valtozasok` listába írd be röviden, mi változik.
