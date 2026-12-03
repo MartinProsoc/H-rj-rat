@@ -83,12 +83,12 @@ A `src/szuro.js` figyeli a durva és gyűlöletkeltő szavakat (magyarul és ang
 
 A `tajekoztato.js` kizárólag a manifestben szereplő érdemi értesítési verziót figyeli, nem a szöveg lenyomatát. Első látogatáskor tájékoztat, később csak új értesítési verzió esetén. A bezárás helyi megjegyzés, nem hozzájárulás. A korábbi szövegek a `/jogi-elozmenyek` oldalon érhetők el.
 
-1. Írd át a `public/adatvedelem.html`-t, és benne a „Hatályos:” dátumot.
-2. A `public/adatok/adatvedelem-valtozas.json`-ban írd át a `verzio`-t (pl. a mai dátumra), a `hatalyos` dátumot, és a `valtozasok` listába írd be röviden, mi változik.
+1. Vizsgáld meg, hogy a fejlesztés változtat-e az adatkezelésen. Ha nem, ne módosítsd a jogi dokumentumot.
+2. Ha szükséges a szövegjavítás, módosítsd a megfelelő HTML-t, majd futtasd a `scripts/policy-summary.py` parancsot a választott kategóriával, új revízióval és rövid indokkal (példák a belső útmutatóban). A JSON-t ne írd át kézzel. A script archiválja a HEAD-ben szereplő előző változatot.
+3. Érdemi változásnál új értesítési verzió jön létre. A Moderálás oldalon az adminisztrátor ellenőrzi a címzetteket, a hatálybalépést és a levél szövegét, majd szükség esetén jóváhagyja a kiküldést. A kisebb javítások nem hoznak létre új levelet vagy felugró értesítést.
+4. A felülvizsgálati állapotot az adminisztrátor a Moderálás oldalon rögzítheti; 90 nap után újabb felülvizsgálat esedékes. Ez nem késleltetheti az érdemi változások időben történő közlését.
 
-3. Élesítés után a Moderálás oldal tetején megjelenik a változás és a címzettek száma. A **Jóváhagyom, mehet a levél** gombbal indítod a kiküldést.
-
-A jóváhagyás utáni reggel 8-kor (UTC) az oldal minden fióknak levelet küld a változásról, a napi keretből (lásd fent), a tájékoztató linkjével. Ha egymás után több változás is jóváhagyás nélkül maradt, egy levélben mennek ki. A „Nem kell levél” gomb levél nélkül lezárja a változást (például elírás javításakor). Akik a változás után regisztráltak, nem kapnak levelet. Ha a változás új adatkezelési célt vagy új adatfeldolgozót hoz, érdemes legalább pár nappal a hatálybalépés előtt kiküldeni.
+A jóváhagyás után a napi, 08:00 UTC-kor futó feladat a keret függvényében küldi az adatkezelési értesítést. Az új adatkezelési célról az érintetteket az új célú adatkezelés megkezdése előtt tájékoztatni kell. Az ütemezés és jóváhagyás nem helyettesíti a megfelelő időzítés emberi ellenőrzését.
 
 ## Teendők
 
