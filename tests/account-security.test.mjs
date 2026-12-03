@@ -112,3 +112,50 @@ test('QR byte-mode matrix agrees with independent reference encoder',()=>{
  const matrix=win.HJTotpQR.matrix(value).map(r=>r.map(Number).join('')).join('');
  assert.equal(createHash('sha256').update(matrix).digest('hex'),'dd0e497dc93c6fad3703ef45f993df4b5b362b47a4276a73b6246f5d7ffebdc4');
 });
+
+
+test('Google OAuth uses S256 PKCE and rejects mismatched state before token exchange',async()=>{
+ const {default:worker}=await import('../src/index.js');
+ const env={GOOGLE_CLIENT_ID:'test-client',GOOGLE_CLIENT_SECRET:'test-secret',DB:{prepare:()=>({}),batch:async()=>[]}};
+ const start=await worker.fetch(new Request('https://hirjarat.hu/api/auth/google'),env);
+ assert.equal(start.status,302);
+ const auth=new URL(start.headers.get('location'));
+ const cookie=start.headers.get('set-cookie').split(';')[0];
+ const [state,verifier]=cookie.slice(cookie.indexOf('=')+1).split('.');
+ assert.equal(auth.searchParams.get('state'),state);
+ assert.equal(auth.searchParams.get('code_challenge_method'),'S256');
+ assert.equal(auth.searchParams.get('code_challenge'),createHash('sha256').update(verifier).digest('base64url'));
+ assert.match(start.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Lax/);
+ const original=globalThis.fetch;
+ let calls=0;
+ try{
+  globalThis.fetch=async(url,options)=>{
+   calls++;
+   assert.equal(url,'https://oauth2.googleapis.com/token');
+   assert.equal(options.body.get('code_verifier'),verifier);
+   return new Response(null,{status:400});
+  };
+  await worker.fetch(new Request('https://hirjarat.hu/api/auth/google/callback?code=test&state=wrong',{headers:{cookie}}),env);
+  assert.equal(calls,0);
+  await worker.fetch(new Request('https://hirjarat.hu/api/auth/google/callback?code=test&state='+state,{headers:{cookie}}),env);
+  assert.equal(calls,1);
+ }finally{globalThis.fetch=original}
+ const unavailable=await worker.fetch(new Request('https://hirjarat.hu/api/auth/security'),{});
+ assert.equal(unavailable.headers.get('cache-control'),'no-store');
+ assert.equal(unavailable.headers.get('x-content-type-options'),'nosniff');
+ assert.equal(unavailable.headers.get('referrer-policy'),'no-referrer');
+});
+test('atomic sliding-window rate statement rejects requests above threshold',()=>{
+ const source=readFileSync(new URL('../src/index.js',import.meta.url),'utf8');
+ const statement=source.match(/'([^']*INSERT INTO rate \(key, ts\) SELECT[^']+RETURNING ts)'/)[1];
+ const db=new DatabaseSync(':memory:');
+ try{
+  db.exec('CREATE TABLE rate (key TEXT NOT NULL, ts INTEGER NOT NULL)');
+  const q=db.prepare(statement);
+  assert.ok(q.get('a',1000,'a',0,2));
+  assert.ok(q.get('a',1001,'a',0,2));
+  assert.equal(q.get('a',1002,'a',0,2),undefined);
+  assert.ok(q.get('b',1002,'b',0,2));
+  assert.ok(q.get('a',2000,'a',1000,2));
+ }finally{db.close()}
+});
