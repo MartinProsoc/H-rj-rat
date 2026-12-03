@@ -163,7 +163,7 @@ async function sessionContext(req, env) {
   if (!token) return null;
   const id = await sha256(token);
   const rawUser = await env.DB.prepare(
-    'SELECT u.*, s.id AS security_session, a.created_at AS security_created, a.verified_version, a.pending_secret, m.version AS mfa_version, nc.accepted_at AS newsletter_accepted_at FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN session_security a ON a.session_id=s.id LEFT JOIN account_mfa m ON m.user_id=u.id LEFT JOIN newsletter_consent nc ON nc.user_id = u.id WHERE s.id = ? AND s.expires_at > ?'
+    'SELECT u.*, s.id AS security_session, a.created_at AS security_created, a.verified_version, a.pending_secret, a.pending_version, m.version AS mfa_version, nc.accepted_at AS newsletter_accepted_at FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN session_security a ON a.session_id=s.id LEFT JOIN account_mfa m ON m.user_id=u.id LEFT JOIN newsletter_consent nc ON nc.user_id = u.id WHERE s.id = ? AND s.expires_at > ?'
   ).bind(id, now()).first();
   const user = await accessUser(env, rawUser);
   if (isBlocked(user) && !isAdmin(env, user)) return null;
@@ -1302,6 +1302,7 @@ export default {
         env.DB.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now()),
         env.DB.prepare('DELETE FROM rate WHERE ts < ?').bind(now() - 86400000),
         env.DB.prepare('DELETE FROM session_security WHERE NOT EXISTS(SELECT 1 FROM sessions WHERE sessions.id=session_security.session_id)'),
+        env.DB.prepare('UPDATE session_security SET pending_secret=NULL,pending_version=NULL WHERE created_at < ? AND pending_secret IS NOT NULL').bind(now()-FRESH_MS),
         env.DB.prepare('DELETE FROM mfa_attempts WHERE window_start < ?').bind(now()-86400000),
       ]);
       await env.DB.prepare('DELETE FROM news_reports WHERE created_at < ?').bind(now() - 90 * 86400000).run();
