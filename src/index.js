@@ -7,7 +7,7 @@ import { EDITOR_SCHEMA, editorApi } from './szerkeszto.js';
 import { cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml } from './seo.js';
 import { NEWS_SCHEMA, loadNewsPublication } from './news-publication.js';
 import { INDIVIDUAL_SCHEMA, individualApi, listIndividual, addIndividualToSeo } from './individual-news.js';
-import { articlePreviewResponse } from './article-preview.js';
+import { articlePreviewResponse, articleInstagramResponse } from './article-preview.js';
 import { TEAM_SCHEMA, teamApi } from './editorial-team.js';
 import { INCIDENT_SCHEMA, incidentApi } from './privacy-incidents.js';
 import { securityMailBody } from './security-mail.js';
@@ -702,6 +702,11 @@ async function api(req, env, url) {
     return json({ ok: true });
   }
 
+  const instagramMatch=path.match(/^\/api\/admin\/individual-news\/([a-f0-9-]{36})\/instagram$/);
+  if(instagramMatch&&method==='GET')return articleInstagramResponse(env,instagramMatch[1],{
+    allowed:canEdit(user,isAdmin(env,user)),origin:(env.SITE_URL||url.origin).replace(/\/$/,''),headers:PAGE_HEADERS,
+    loadPublic:async()=>({maps:await loadMaps(env,false),publication:await loadNewsPublication(env)})
+  });
   const previewMatch=path.match(/^\/api\/admin\/individual-news\/([a-f0-9-]{36})\/preview$/);
   if(previewMatch&&method==='GET')return articlePreviewResponse(env,previewMatch[1],{
     allowed:canEdit(user,isAdmin(env,user)),origin:(env.SITE_URL||url.origin).replace(/\/$/,''),headers:PAGE_HEADERS,
@@ -1241,6 +1246,18 @@ export default {
       if (!env.DB) return err(503, 'A fiókok még nincsenek beállítva.');
       try { return await api(req, env, url); }
       catch (e) { console.error('API request failed', e instanceof Error ? e.name : 'UnknownError'); return err(500, 'Valami hiba történt. Próbáld újra.'); }
+    }
+    if (url.pathname === '/cikk-instagram.js') {
+      const headers={'cache-control':'private, no-store','vary':'Cookie','x-robots-tag':'noindex','x-content-type-options':'nosniff'};
+      if(!env.DB)return new Response('Nem elérhető.',{status:503,headers});
+      try {
+        await ensureSchema(env);
+        const user=await currentUser(req,env);
+        if(!canEdit(user,isAdmin(env,user)))return new Response('Nincs jogosultságod.',{status:403,headers});
+        const asset=await env.ASSETS.fetch(req),out=new Headers(asset.headers);
+        for(const [k,v] of Object.entries(headers))out.set(k,v);
+        return new Response(asset.body,{status:asset.status,headers:out});
+      }catch{return new Response('Nem elérhető.',{status:503,headers});}
     }
     if (['/szerkeszto', '/szerkeszto.html', '/kiadas', '/kiadas.html', '/moderacio', '/moderacio.html', '/megfeleles', '/megfeleles.html'].includes(url.pathname)) {
       if (!env.DB) return new Response('A szerkesztő adatbázisa még nincs beállítva.', {
