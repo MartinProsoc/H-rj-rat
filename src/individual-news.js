@@ -95,6 +95,11 @@ export function readyNews(n){return !!(n&&n.name&&n.summary&&n.source&&!n.summar
 export function imagePath(id){return imageId.test(id||'')?'/api/news-image/'+id:'';}
 function unpack(r,admin=false){const n=JSON.parse(admin?r.draft:r.live);return {...(admin?n:publicNews(n)),id:r.id,month:r.month,publishedAt:r.published_at,modifiedAt:r.modified_at,
   ...(admin?{revision:r.revision,published:!!r.live,changed:!!r.live&&r.live!==r.draft}:{})};}
+export async function loadIndividualDraft(env,id){
+  const row=await env.DB.prepare('SELECT * FROM individual_news WHERE id=?').bind(id).first();
+  if(!row)return null;
+  return {...publicNews(JSON.parse(row.draft)),id:row.id,month:row.month,publishedAt:row.published_at,modifiedAt:row.modified_at};
+}
 export async function listIndividual(env){
   if(!env.DB)return [];
   const {results}=await env.DB.prepare('SELECT * FROM individual_news WHERE live IS NOT NULL ORDER BY published_at DESC,id DESC').all();

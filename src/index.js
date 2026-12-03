@@ -7,6 +7,7 @@ import { EDITOR_SCHEMA, editorApi } from './szerkeszto.js';
 import { cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml } from './seo.js';
 import { NEWS_SCHEMA, loadNewsPublication } from './news-publication.js';
 import { INDIVIDUAL_SCHEMA, individualApi, listIndividual, addIndividualToSeo } from './individual-news.js';
+import { articlePreviewResponse } from './article-preview.js';
 import { INCIDENT_SCHEMA, incidentApi } from './privacy-incidents.js';
 import { securityMailBody } from './security-mail.js';
 import { SECURITY_SCHEMA, staff, sessionAllowed, deviceLabel, securityApi, FRESH_MS, READER_MS } from './account-security.js';
@@ -697,6 +698,11 @@ async function api(req, env, url) {
     return json({ ok: true });
   }
 
+  const previewMatch=path.match(/^\/api\/admin\/individual-news\/([a-f0-9-]{36})\/preview$/);
+  if(previewMatch&&method==='GET')return articlePreviewResponse(env,previewMatch[1],{
+    allowed:canEdit(user,isAdmin(env,user)),origin:(env.SITE_URL||url.origin).replace(/\/$/,''),headers:PAGE_HEADERS,
+    loadPublic:async()=>({maps:await loadMaps(env,false),publication:await loadNewsPublication(env)})
+  });
   if (path === '/api/individual-news' || path.startsWith('/api/news-image/') || path === '/api/admin/individual-news' || path.startsWith('/api/admin/individual-news/')) {
     return individualApi(req, env, path, { json, err, readJson, admin: canEdit(user,isAdmin(env,user)) });
   }
