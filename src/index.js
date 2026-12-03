@@ -808,19 +808,23 @@ async function syncPolicy(env) {
   const res = await env.ASSETS.fetch('https://hirjarat.hu/adatok/adatvedelem-valtozas.json');
   if (!res.ok) return null;
   const change = await res.json();
+  // A revizio és a dokumentumLenyomat nem indít új levelet.
   const version = String(change.verzio || '');
   if (!version) return null;
   const items = (Array.isArray(change.valtozasok) ? change.valtozasok : []).map(String);
   const setting = (key) => env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first();
   const row = await setting('policy_version');
-  // Az első futáskor a kint lévő változatot mindenki már ismeri (a regisztrációkor ezt fogadta el).
+  // Az első futáskor meglévő fiókoknál is létrehozunk jóváhagyásra váró értesítést.
   if (!row) {
-    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('policy_version', ?)").bind(version).run();
-    return { change, version, since: null };
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('policy_version', ?)").bind(version),
+      env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('policy_since', ?)").bind(String(Date.now())),
+    ]);
+    // Az első futáskor is mentjük a pontokat, hogy következő verziónál átvihetők legyenek.
   }
   const readList = async (key) => { try { return JSON.parse((await setting(key) || {}).value || '[]'); } catch { return []; } };
   let carry = await readList('policy_carry');
-  if (row.value !== version) {
+  if (row && row.value !== version) {
     // Ha az előző változásról még nem ment levél (nem hagyták jóvá, és azt sem mondták, hogy nem kell),
     // a pontjai átkerülnek az újba, így az egymás utáni változásokról egyetlen levél megy ki.
     const prevSince = await setting('policy_since');
