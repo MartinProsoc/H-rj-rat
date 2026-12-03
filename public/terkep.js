@@ -21,6 +21,7 @@ function sourceLine(src){
 }
 
 function render(data,id,ids){
+  if(window.HJExplorer)HJExplorer.reset();
   if(window.HJJourney)HJJourney.reset();
   var ed=data.editions[id];
   $('older').hidden=id===ids[0];
@@ -54,6 +55,7 @@ function render(data,id,ids){
   });
   HJReader.enhance(ed,id,list,info);
   if(window.HJJourney)HJJourney.setup(id,ed,list,info);
+  if(window.HJExplorer)HJExplorer.setup(id,ed,list,info);
   loadSocial(id,list);
   var handle=(real(ed.handle)||'hirjarat.hu').replace(/^@/,'');
   if(handle&&/^[A-Za-z0-9._]+$/.test(handle)){$('follow').hidden=false;$('followLink').href='https://www.instagram.com/'+handle+'/';$('followLink').textContent='Kövess: @'+handle}

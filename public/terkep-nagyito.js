@@ -59,7 +59,7 @@ box.addEventListener('click',function(e){
   var a=e.target.closest&&e.target.closest('a');if(!a)return;
   e.preventDefault();var id=(a.getAttribute('href')||'').slice(1);
   close(false);
-  setTimeout(function(){if(window.HJJourney&&HJJourney.selectCard(id))return;var t=document.getElementById(id);if(t){history.replaceState(null,'','#'+id);t.scrollIntoView()}},50);
+  setTimeout(function(){if(window.HJJourney&&HJJourney.selectCard(id))return;if(window.HJExplorer&&HJExplorer.select(id.slice(2),true,true))return;var t=document.getElementById(id);if(t){history.replaceState(null,'','#'+id);t.scrollIntoView()}},50);
 });
 // Egérrel húzva is mozgatható (telefonon az ujj magától görget).
 var drag=null;

@@ -34,8 +34,10 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="/olvasas.css">
 <link rel="stylesheet" href="/egyedi-hirek.css">
+<link rel="stylesheet" href="/explorer.css">
 </head>
-<body>
+<body class="explorer-page">
+<a class="skip-link" href="#explorer">Ugrás a hírtérképhez</a>
 <header class="top"><div class="wrap">
   <a class="brand" href="/"><span class="roundel" aria-hidden="true">H</span><b>Hírjárat</b></a>
   <nav class="nav"><a href="#megallok">Megállók</a><a href="/archivum.html">Archívum</a><a href="rolunk.html">Rólunk</a><a id="navAccount" href="/belepes.html">Belépés</a></nav>
@@ -55,6 +57,19 @@
     </div>
   </section>
 
+  <section id="explorer" class="explorer" aria-label="A hónap felfedezése" tabindex="-1">
+  <div class="explorer-topics"><ul class="legend" id="legend" aria-label="Témaszűrők"></ul></div>
+  <div class="explorer-layout">
+  <div class="explorer-map">
+  <div class="maprow" id="mapHint">
+    <p class="hint">Válassz megállót, és olvasd el a hírt itt, a térkép mellett.</p>
+    <div class="map-controls" role="group" aria-label="Térkép nagyítása">
+      <button type="button" id="mapZoomOut" aria-label="Térkép kicsinyítése" disabled>−</button>
+      <button type="button" id="mapZoomReset" aria-label="Teljes térkép visszaállítása">100%</button>
+      <button type="button" id="mapZoomIn" aria-label="Térkép nagyítása">+</button>
+      <button class="zoombtn" type="button" id="zoomBtn" hidden aria-label="Térkép teljes képernyőn">⤢</button>
+    </div>
+  </div>
   <div class="map" id="map"><div class="map-wait" role="status">
     <!-- Helykitöltő, amíg a térkép betölt: lefoglalja a helyét, hogy az oldal ne ugorjon. -->
     <svg viewBox="0 0 1080 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -65,11 +80,19 @@
     </svg>
     <p>Térkép betöltése…</p>
   </div></div>
-  <div class="maprow" id="mapHint">
-    <p class="hint">Koppints egy megállóra, és odaugrasz a hírhez.</p>
-    <button class="zoombtn" type="button" id="zoomBtn" hidden>⤢ Teljes képernyő</button>
   </div>
-  <ul class="legend" id="legend"></ul>
+  <aside id="explorerStory" class="explorer-story" aria-label="Kiválasztott hír" hidden>
+    <div class="explorer-story-head"><p id="explorerProgress" role="status"></p><button id="explorerClose" type="button" aria-label="Hírpanel bezárása">Bezárás ×</button></div>
+    <div id="explorerStoryBody"></div>
+    <nav class="explorer-story-nav" aria-label="Hírek közötti léptetés"><button id="explorerPrev" type="button">← Előző</button><button id="explorerNext" type="button">Következő →</button></nav>
+  </aside>
+  </div>
+  <div class="explorer-entry" id="explorerEntry" hidden>
+    <div><h2>Hol szállsz fel?</h2><p>Válassz történetet, vagy járd be velünk a hónapot.</p></div>
+    <div id="explorerFeatured"></div><div id="explorerJourney"></div>
+    <a class="btn ghost" href="#megallok">Hírek időrendben ↓</a>
+  </div>
+  </section>
 
   <section class="stops" id="megallok">
     <h2>Hírek – megállók</h2>
@@ -112,6 +135,7 @@
 <script src="/terkep-rajz.js"></script>
 <script src="/olvaso.js"></script>
 <script src="/olvasas.js"></script>
+<script src="/explorer.js"></script>
 <script src="/terkep.js"></script>
 <script src="/terkep-nagyito.js"></script>
 <script src="/egyedi-hirek.js"></script>

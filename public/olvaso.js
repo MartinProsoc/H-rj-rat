@@ -57,9 +57,10 @@ function enhance(ed,id,list,info){
     Array.from(legend.querySelectorAll('button')).forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.line===(line||'')))});
     var count=0;
     list.forEach(function(s){var visible=!line||(info.mem[s.id]||[]).indexOf(line)>=0;document.getElementById('m-'+s.id).hidden=!visible;if(visible)count++});
-    var mapData=Object.assign({},ed);
-    if(line){mapData.lines=ed.lines.filter(function(l){return l.id===line});mapData.stations=ed.stations.filter(function(s){return (info.mem[s.id]||[]).indexOf(line)>=0})}
-    HJMap.drawMap(mapData,document.getElementById('map'));
+    var map=document.getElementById('map');
+    map.querySelectorAll('path[data-line]').forEach(function(p){p.classList.toggle('topic-dimmed',!!line&&p.getAttribute('data-line')!==line)});
+    map.querySelectorAll('a.stn').forEach(function(a){var sid=(a.getAttribute('href')||'').slice(3);a.classList.toggle('topic-dimmed',!!line&&(info.mem[sid]||[]).indexOf(line)<0)});
+    if(window.HJExplorer)HJExplorer.filter(line);
     status.textContent=count+' hír látható'+(line?' ebben a témában.':'.');
   }
   function filterButton(line,label){
@@ -67,7 +68,7 @@ function enhance(ed,id,list,info){
     if(line)b.appendChild(HJMap.codeChip(line));b.appendChild(document.createTextNode(label));
     b.addEventListener('click',function(){filter(line&&selected!==line.id?line.id:null)});li.appendChild(b);legend.appendChild(li);
   }
-  filterButton(null,'Minden téma');ed.lines.forEach(function(l){filterButton(l,l.name)});
+  filterButton(null,'Minden téma');ed.lines.forEach(function(l){var count=list.filter(function(s){return (info.mem[s.id]||[]).indexOf(l.id)>=0}).length;filterButton(l,l.name+' · '+count)});
   list.forEach(function(s){
     var card=document.getElementById('m-'+s.id);
     if(fresh.indexOf(s.id)>=0)card.querySelector('h3').appendChild(h('span','new-station','Új'));

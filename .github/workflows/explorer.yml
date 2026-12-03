@@ -1,0 +1,23 @@
+name: Explorer browser regression tests
+on:
+  pull_request:
+    paths:
+      - 'public/**'
+      - 'tests/explorer.test.cjs'
+      - 'tests/olvasas.test.cjs'
+      - '.github/workflows/explorer.yml'
+permissions:
+  contents: read
+jobs:
+  explorer:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/explorer.test.cjs
+      - run: node tests/olvasas.test.cjs

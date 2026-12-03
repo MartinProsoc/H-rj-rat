@@ -1,0 +1,123 @@
+// Függőség nélküli böngészős ellenőrzés: node tests/olvasas.test.cjs
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const http=require('node:http');
+const {spawn}=require('node:child_process');
+const {once}=require('node:events');
+const publicDir=path.resolve(__dirname,'../public');
+const output=path.resolve(__dirname,'../../output/explorer-check');
+fs.mkdirSync(output,{recursive:true});
+let mode='normal';
+const station=(id,date,x,y)=>({id,name:'Hír '+id,date,summary:'Rövid összefoglaló ékezetekkel: ő, ű. Ez a hír a havi térképen is megtalálható.',source:'Tesztforrás https://example.com/hir',x,y});
+function editions(){
+ if(process.env.HJ_MAP_DATA)return JSON.parse(fs.readFileSync(process.env.HJ_MAP_DATA,'utf8'));
+ const first=station('elso','Nov. 2.',180,220),second=station('masodik','Nov. 12.',450,470),last=station('utolso','Nov. 24.',800,720);
+ if(mode==='long'){first.name='Hosszú ékezetes cím '.repeat(40);first.summary='Hosszú összefoglaló '.repeat(100);first.source='https://example.com/'+ 'a'.repeat(2000)}
+ const stations=mode==='empty'?[]:mode==='single'?[first]:[last,first,second,{...station('draft','Nov. 1.',100,100),draft:true}];
+ const ed={year:2026,month:'November',title:'November vonalai',stations,lines:[{id:'g',name:'Gazdaság',code:'G',color:'#005CA5',stops:['elso','masodik']},{id:'t',name:'Tudomány',code:'T',color:'#3F9C2C',stops:['masodik','utolso']}]};
+ return {editions:mode==='empty'?{}:{'2026-11':ed,'2026-10':{...ed,month:'Október',stations:[station('okt','Okt. 4.',500,400)],lines:[]}}};
+}
+const csp=fs.readFileSync(path.join(publicDir,'_headers'),'utf8').match(/Content-Security-Policy: (.+)/)[1].trim();
+const server=http.createServer((req,res)=>{
+ const url=new URL(req.url,'http://localhost');let data;
+ if(url.pathname==='/api/terkep')data=editions();
+ else if(url.pathname==='/api/me')data={user:null};
+ else if(url.pathname==='/api/comments')data={comments:[]};
+ else if(url.pathname==='/api/favorites')data={favorites:[]};
+ if(data){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data));return}
+ const file=path.resolve(publicDir,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));
+ if(!file.startsWith(publicDir+path.sep)||!fs.existsSync(file)){res.writeHead(404);res.end();return}
+ res.setHeader('Content-Security-Policy',csp);
+ res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml'})[path.extname(file)]||'application/octet-stream');
+ res.end(fs.readFileSync(file));
+});
+let chrome,ws;const pending=new Map();let seq=0;const errors=[];
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+async function cdp(method,params={}){const id=++seq;const result=new Promise((resolve,reject)=>pending.set(id,{resolve,reject}));ws.send(JSON.stringify({id,method,params}));return result}
+async function evaluate(expression){const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw new Error(JSON.stringify(r.exceptionDetails));return r.result.value}
+async function until(expression){for(let i=0;i<150;i++){if(await evaluate(expression))return;await delay(30)}throw new Error('Várakozás lejárt: '+expression)}
+async function click(selector){await evaluate(`{const target=document.querySelector(${JSON.stringify(selector)});if(target.click)target.click();else target.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}`)}
+let navigation=0;
+async function load(suffix=''){const url=new URL(base+suffix);url.searchParams.set('_check',++navigation);await cdp('Page.navigate',{url:url.href});await until("document.querySelectorAll(':is(#cards,#explorerStoryBody) > .card').length>0");await delay(150);await evaluate("document.querySelector('.policy-notice[open] button')?.click()");await delay(30)}
+async function screenshot(name){const r=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(output,name),Buffer.from(r.data,'base64'))}
+let base;
+(async()=>{
+ server.listen(0,'127.0.0.1');await once(server,'listening');base='http://127.0.0.1:'+server.address().port;
+ const profile=fs.mkdtempSync(path.join(output,'chrome-'));
+ chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
+ const portFile=path.join(profile,'DevToolsActivePort');for(let i=0;i<150&&!fs.existsSync(portFile);i++)await delay(40);
+ assert.ok(fs.existsSync(portFile),'A Chrome debugger nem indult el');
+ const port=fs.readFileSync(portFile,'utf8').split('\n')[0];
+ const targets=await (await fetch('http://127.0.0.1:'+port+'/json')).json();
+ ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);await once(ws,'open');
+ ws.addEventListener('message',e=>{const msg=JSON.parse(e.data);if(msg.id){const p=pending.get(msg.id);if(p){pending.delete(msg.id);msg.error?p.reject(new Error(JSON.stringify(msg.error))):p.resolve(msg.result)}}else if(msg.method==='Runtime.exceptionThrown')errors.push(msg.params.exceptionDetails)});
+ await cdp('Page.enable');await cdp('Runtime.enable');
+ await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+ await load();await evaluate('document.fonts.ready');
+ const data=editions(),editionId=Object.keys(data.editions).sort().reverse()[0],ed=data.editions[editionId];
+ const ids=ed.stations.filter(s=>!s.draft&&s.name.trim()).map(s=>String(s.id));
+ const second=ids[1]||ids[0];
+ const selectLink=id=>'#map a[href="#m-'+id+'"]';
+ assert.equal(await evaluate('!!document.querySelector("#explorerStoryBody .social")'),true,'A saját social panel is a kiválasztott kártyával mozog');
+ await evaluate(`window.originalCard=document.getElementById(${JSON.stringify('m-'+second)});window.originalPaths=[...document.querySelectorAll('#map path')].map(p=>p.getAttribute('d'));window.beforeScroll=scrollY`);
+ await click(selectLink(second));
+ assert.equal(await evaluate(`document.querySelector('#explorerStoryBody .card')===window.originalCard`),true,'Az eredeti kártya és eseménykezelői maradnak');
+ assert.equal(await evaluate('scrollY===window.beforeScroll'),true,'Megállóválasztás nem ugratja el az oldalt');
+ assert.equal(await evaluate(`document.querySelectorAll(${JSON.stringify('[id="m-'+second+'"]')}).length`),1,'A hír-azonosító egyedi marad');
+ assert.equal(await evaluate(`document.activeElement===window.originalCard.querySelector('h3')`),true,'A kiválasztott hír címe kap fókuszt');
+ await click('#mapZoomIn');assert.equal(await evaluate("document.querySelector('#mapZoomReset').textContent"),'150%');
+ await click('#mapZoomReset');
+ const line=ed.lines[0];await click('.topic-filter[data-line="'+line.id+'"]');
+ assert.deepEqual(await evaluate("[...document.querySelectorAll('#map path')].map(p=>p.getAttribute('d'))"),await evaluate('window.originalPaths'),'Szűréskor egyetlen útvonal geometriája sem változik');
+ assert.equal(await evaluate("document.querySelectorAll('#map a.stn').length"),ids.length,'Minden valódi megálló megmarad');
+ assert.ok(await evaluate("document.querySelectorAll('#map .topic-dimmed').length>0"),'A többi témavonal halványul');
+ await click('.topic-filter[data-line=""]');
+ await evaluate(`document.querySelector(${JSON.stringify(selectLink(second))}).focus()`);
+ await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+ await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+ assert.equal(await evaluate('location.hash'),'#m-'+second,'Billentyűzettel is választható megálló');
+ await click('#zoomBtn');await click('#zoomBox a[href="#m-'+ids[0]+'"]');await until("document.querySelector('#zoom').hidden");await delay(80);
+ assert.equal(await evaluate("document.querySelector('#explorerStoryBody .card').id"),'m-'+ids[0]);
+ await click('#zoomBtn');
+ await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});
+ assert.equal(await evaluate("document.querySelector('#zoom').contains(document.activeElement)"),true,'A teljes képernyős nézet megtartja a billentyűzetfókuszt');
+ await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+ await until("document.querySelector('#zoom').hidden");await delay(80);
+ await click('.reader-tools > button');await click('#explorerNext');
+ assert.equal(await evaluate("HJJourney.isActive()"),true,'A panel léptetése a meglévő vezetett utazással együtt működik');
+ await click('.topic-filter[data-line=""]');
+ assert.equal(await evaluate('HJJourney.isActive()'),false);
+ await click('#explorerStoryBody .report-button');assert.equal(await evaluate("document.querySelector('#newsReportDialog').open"),true,'A mozgatott hibajelzés működik');
+ await evaluate("document.querySelector('#newsReportDialog').close()");
+ for(const theme of ['light','dark']){
+   await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:theme},{name:'prefers-reduced-motion',value:'reduce'}]});
+   for(const width of [1440,768,390,320]){
+     await cdp('Emulation.setDeviceMetricsOverride',{width,height:width>760?1000:844,deviceScaleFactor:1,mobile:width<761});await load();await evaluate('document.fonts.ready');
+     assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'Nincs túlcsordulás: '+theme+' '+width);
+     if(width<=1000){
+       assert.equal(await evaluate("document.querySelector('#explorerStory').hidden"),true,'Mobilon csak választásra nyílik panel');
+       await cdp('Emulation.setTouchEmulationEnabled',{enabled:true});
+       const touch=await evaluate(`(()=>{const map=document.querySelector('#map');map.scrollIntoView({block:'start'});const box=map.getBoundingClientRect();const circles=[...map.querySelectorAll('a.stn circle.m')];const c=circles.find(c=>{const r=c.getBoundingClientRect();return r.x>box.x&&r.right<box.right&&r.y>box.y&&r.bottom<Math.min(box.bottom,innerHeight)});const r=c.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,id:c.parentNode.getAttribute('href').slice(1)}})()`);
+       await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:touch.x,y:touch.y}]});
+       await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+       await until("!document.querySelector('#explorerStory').hidden");
+       assert.equal(await evaluate("document.querySelector('#explorerStoryBody .card').id"),touch.id,'Valódi érintéses esemény nyitja a megfelelő hírt');
+       assert.equal(await evaluate("getComputedStyle(document.querySelector('#explorerStory')).position"),'fixed');
+       assert.ok(await evaluate("document.querySelector('#explorerStory').getBoundingClientRect().height<=innerHeight*.54"));
+     }
+     if(width>1000)await evaluate('scrollTo(0,0)');await screenshot(theme+'-'+width+'.png');
+     await click('#explorerClose');
+     assert.equal(await evaluate("document.querySelectorAll('#cards > .card').length"),ids.length,'Bezárás után minden kártya visszakerül');
+     if(width<=1000){await click(selectLink(second));await evaluate("document.querySelector('#navAccount').focus()");assert.equal(await evaluate("document.querySelector('#explorerStory').hidden && document.activeElement.id==='navAccount'"),true,'A háttérre lépő fókuszt nem takarja és nem lopja el a mobilpanel')}
+   }
+ }
+ await load('/?ho='+editionId+'#m-'+second);
+ assert.equal(await evaluate("document.querySelector('#explorerStoryBody .card').id"),'m-'+second,'A közvetlen hírhivatkozás mobilon is panelt nyit');
+ assert.equal(await evaluate("document.querySelector('#explorerStoryBody a.more').getAttribute('href')"),'/hirek/'+editionId+'/'+second,'A SEO cikkhivatkozás megmarad');
+ await click('#hj-view-switch button:nth-child(2)');
+ assert.equal(await evaluate("getComputedStyle(document.querySelector('#explorer')).display"),'none','Egyedi hírnézetben nincs térkép vagy alsó panel');
+ assert.deepEqual(errors,[],'Nincs JavaScript-kivétel');
+ console.log('PASS: Explorer kiválasztás, élő social/hibajelzés, teljes útvonalak és átszállások, szűrés, billentyűzet, nagyítás, HJJourney, anchor/SEO link, nézetváltás, 1440/768/390/320px világos/sötét.');
+ console.log('Képek: '+output+(process.env.HJ_MAP_DATA?' (valódi nyilvános adatok)':' (izolált tesztadatok)'));
+})().catch(async e=>{console.error(e);if(ws)console.error(await evaluate("({url:location.href,story:document.querySelector('#explorerStory')?.outerHTML})"));process.exitCode=1}).finally(async()=>{if(ws){try{await cdp('Browser.close')}catch{}ws.close()}if(chrome)chrome.kill();server.close()});

@@ -11,7 +11,7 @@ const admin=!!$('hj-news-form'),panel=$('hj-news-panel'),sw=$('hj-view-switch');
 if(!panel||!sw)return;
 let loaded=false,items=[],editing=null,busy=false,picture='',dirty=false,loadError=false,blockEditor=null,coverRights={};
 const status=$('hj-news-status'),grid=$('hj-news-grid'),search=$('hj-news-search'),filter=$('hj-news-month'),category=$('hj-news-category');
-const mapNodes=admin?['topPanel','loading','empty','workWrap']:['hero','map','mapHint','legend','filterStatus','megallok','korabbiak','follow'];
+const mapNodes=admin?['topPanel','loading','empty','workWrap']:['hero','explorer','map','mapHint','legend','filterStatus','megallok','korabbiak','follow'];
 function view(news,update){
   sw.dataset.view=news?'news':'map';
   sw.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(news))));
