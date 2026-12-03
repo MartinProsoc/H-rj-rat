@@ -512,7 +512,7 @@ async function api(req, env, url) {
 
   if(path==='/api/auth/security'||path.startsWith('/api/auth/security/')){
     const u=await sessionContext(req,env);
-    return securityApi(req,env,path,u,{json,err,readJson,required:staff(u,isAdmin(env,u)),setCookie:seconds=>cookie(SESSION_COOKIE,getCookie(req,SESSION_COOKIE)||'',seconds),notice:(user,event)=>securityNotice(env,user,event)});
+    return securityApi(req,env,path,u,{json,err,readJson,required:staff(u,isAdmin(env,u)),setCookie:(seconds,token)=>cookie(SESSION_COOKIE,token||'',seconds),mint:async()=>{const token=randomToken();return {token,id:await sha256(token)}},notice:(user,event)=>securityNotice(env,user,event)});
   }
 
   // --- leiratkozás az értesítőről, belépés nélkül ---
