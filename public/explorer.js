@@ -33,11 +33,11 @@ function releaseDrag(){
 }
 function resetSheet(){endDrag();expanded(false)}
 function beginDrag(x,y,id,capture){
-  drag={id:id,x:x,y:y,lastY:y,lastTime:performance.now(),velocity:0,height:sheet.getBoundingClientRect().height,axis:null,capture:capture};
+  drag={id:id,x:x,y:y,lastY:y,lastX:x,lastTime:performance.now(),velocity:0,height:sheet.getBoundingClientRect().height,axis:null,capture:capture};
   if(capture)capture.setPointerCapture(id);
 }
 function moveDrag(x,y){
-  var dy=y-drag.y,dx=x-drag.x,now=performance.now();
+  var dy=y-drag.y,dx=x-drag.x,now=performance.now();drag.lastX=x;
   if(Math.abs(y-drag.lastY)>.5){drag.velocity=(y-drag.lastY)/Math.max(1,now-drag.lastTime);drag.lastY=y;drag.lastTime=now}
   if(!drag.axis&&Math.max(Math.abs(dy),Math.abs(dx))>12)drag.axis=Math.abs(dy)>Math.abs(dx)?'y':'x';
   if(drag.axis!=='y')return;
@@ -52,9 +52,10 @@ function finishDrag(y){
   var flick=performance.now()-drag.lastTime<100&&Math.abs(drag.velocity)>.65;
   var open=vertical&&dy<0&&(Math.abs(dy)>=64||(Math.abs(dy)>=24&&flick&&drag.velocity<0));
   var dismiss=vertical&&dy>0&&(dy>=height*.6||(dy>=24&&flick&&drag.velocity>0));
-  ignoreClick=!!drag.axis;
-  // A koppintás csak a natív click eseményben vált méretet.
-  if(!vertical){endDrag();return}
+  var tap=!drag.axis&&drag.capture===handle&&Math.abs(dy)<=5&&Math.abs(drag.lastX-drag.x)<=5;
+  ignoreClick=!!drag.axis||drag.capture===handle;
+  // A fogantyú koppintása egyszer vált méretet; a kompatibilitási click elnyelődik.
+  if(!vertical){endDrag();if(tap)expanded(!sheet.classList.contains('sheet-expanded'));return}
   if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
     endDrag();if(open)expanded(true);else if(dismiss)close();return;
   }
@@ -217,7 +218,7 @@ $('mapZoomReset').addEventListener('click',function(){zoom(1);$('map').scrollTo(
 window.addEventListener('hashchange',function(){var hash;try{hash=decodeURIComponent(location.hash.slice(1))}catch(e){return}if(hash.indexOf('m-')===0)select(hash.slice(2),false,false)});
 window.addEventListener('resize',function(){
   // Android böngészősávjának mozgása csak a magasságot változtatja; ez nem szakíthatja meg az aktív gesztust.
-  if(window.innerWidth===viewportWidth)return;
+  if(window.innerWidth===viewportWidth){if(viewportWidth>1000)zoom(scale);return;}
   viewportWidth=window.innerWidth;endDrag();if(viewportWidth>1000)expanded(false);zoom(scale);
 });
 document.addEventListener('focusin',function(e){
