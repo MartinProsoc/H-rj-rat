@@ -1,10 +1,13 @@
 import { publicationKey } from './news-publication.js';
 export const INDIVIDUAL_SCHEMA=[
   'CREATE TABLE IF NOT EXISTS individual_news (id TEXT PRIMARY KEY, month TEXT NOT NULL, draft TEXT NOT NULL, live TEXT, published_at INTEGER, modified_at INTEGER, revision TEXT NOT NULL)',
-  'CREATE INDEX IF NOT EXISTS individual_news_published ON individual_news(published_at DESC)'
+  'CREATE INDEX IF NOT EXISTS individual_news_published ON individual_news(published_at DESC)',
+  'CREATE TABLE IF NOT EXISTS image_rights_proof (id TEXT PRIMARY KEY, filename TEXT NOT NULL, content BLOB NOT NULL, created_at INTEGER NOT NULL)'
 ];
 const months=['Január','Február','Március','Április','Május','Június','Július','Augusztus','Szeptember','Október','November','December'];
 const imageId=/^[a-f0-9]{64}$/;
+const proofId=/^[a-f0-9-]{36}$/;
+const PROOF_MAX=1000000;
 const txt=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
 export const BLOCK_LIMIT=40, PHOTO_LIMIT=30, GALLERY_LIMIT=10, TEXT_LIMIT=12000;
 export const IMAGE_LICENSES={
@@ -22,7 +25,7 @@ export function httpUrl(value){
 export function cleanRights(v){
   if(!v||typeof v!=='object')return undefined;
   const license=typeof v.license==='string'&&Object.prototype.hasOwnProperty.call(IMAGE_LICENSES,v.license)?v.license:'';
-  return {license,sourceUrl:httpUrl(v.sourceUrl),licenseUrl:IMAGE_LICENSES[license]?.url||httpUrl(v.licenseUrl),changes:txt(v.changes,300),holder:txt(v.holder,300),proof:txt(v.proof,1000),confirmed:v.confirmed===true};
+  return {license,sourceUrl:httpUrl(v.sourceUrl),licenseUrl:IMAGE_LICENSES[license]?.url||httpUrl(v.licenseUrl),changes:txt(v.changes,300),...(txt(v.holder,300)?{holder:txt(v.holder,300)}:{}),...(proofId.test(v.proofFile||'')?{proofFile:v.proofFile}:{}),proof:txt(v.proof,1000),confirmed:v.confirmed===true};
 }
 export function rightsReady(credit,r){
   if(!r||!r.confirmed||!Object.prototype.hasOwnProperty.call(IMAGE_LICENSES,r.license)||!credit?.trim())return false;
@@ -107,6 +110,36 @@ export async function individualApi(req,env,path,{json,err,readJson,admin}){
     return new Response(new Uint8Array(row.jpeg),{headers:{'content-type':'image/jpeg','x-content-type-options':'nosniff','cache-control':'no-store'}});
   }
   if(!admin)return err(403,'Nincs jogosultságod.');
+  if(path===root+'/proof'&&method==='POST'){
+    if(req.headers.get('content-type')!=='application/octet-stream')return err(415,'Nem támogatott fájlformátum.');
+    let filename;try{filename=decodeURIComponent(req.headers.get('x-proof-name')||'').trim()}catch{return err(400,'Hibás fájlnév.')}
+    if(!filename||filename.length>180||/[\\/\x00-\x1f\x7f]/.test(filename)||! /\.(pdf|eml|png|jpe?g)$/i.test(filename))return err(400,'PDF, EML, PNG vagy JPEG fájl tölthető fel.');
+    if(Number(req.headers.get('content-length'))>PROOF_MAX)return err(413,'Legfeljebb 1 MB lehet egy igazolás.');
+    const reader=req.body?.getReader();if(!reader)return err(400,'Hiányzó fájl.');
+    const chunks=[];let total=0;
+    for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>PROOF_MAX){await reader.cancel();return err(413,'Legfeljebb 1 MB lehet egy igazolás.')}chunks.push(value)}
+    if(!total)return err(400,'Üres fájl.');
+    const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
+    const ext=filename.split('.').pop().toLowerCase();
+    if((ext==='pdf'&&String.fromCharCode(...bytes.slice(0,5))!=='%PDF-')||(ext==='png'&&![137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v))||(['jpg','jpeg'].includes(ext)&&!(bytes[0]===255&&bytes[1]===216&&bytes[2]===255)))return err(400,'A fájl nem egyezik a megadott formátummal.');
+    const id=crypto.randomUUID();
+    await db.prepare('INSERT INTO image_rights_proof (id,filename,content,created_at) VALUES (?,?,?,?)').bind(id,filename,bytes.buffer,Date.now()).run();
+    return json({id,filename});
+  }
+  const proof=path.match(/^\/api\/admin\/individual-news\/proof\/([a-f0-9-]{36})$/);
+  if(proof&&method==='GET'){
+    const row=await db.prepare('SELECT filename,content FROM image_rights_proof WHERE id=?').bind(proof[1]).first();
+    if(!row)return err(404,'Az igazolás nem található.');
+    return new Response(new Uint8Array(row.content),{headers:{'content-type':'application/octet-stream','content-disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(row.filename).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16)),'x-content-type-options':'nosniff','cache-control':'private, no-store','content-security-policy':"default-src 'none'; sandbox"}});
+  }
+  if(path===root+'/proof'&&method==='GET'){
+    const {results}=await db.prepare("SELECT p.id,p.filename,p.created_at, length(p.content) AS size, EXISTS (SELECT 1 FROM individual_news n WHERE EXISTS (SELECT 1 FROM json_tree(n.draft) WHERE key='proofFile' AND value=p.id) OR EXISTS (SELECT 1 FROM json_tree(n.live) WHERE key='proofFile' AND value=p.id)) AS used FROM image_rights_proof p ORDER BY created_at DESC").all();
+    return json({proofs:results});
+  }
+  if(proof&&method==='DELETE'){
+    const result=await db.prepare("DELETE FROM image_rights_proof WHERE id=? AND NOT EXISTS (SELECT 1 FROM individual_news n WHERE EXISTS (SELECT 1 FROM json_tree(n.draft) WHERE key='proofFile' AND value=image_rights_proof.id) OR EXISTS (SELECT 1 FROM json_tree(n.live) WHERE key='proofFile' AND value=image_rights_proof.id))").bind(proof[1]).run();
+    return result.meta.changes?json({ok:true}):err(409,'Az igazolás használatban van vagy már nem található.');
+  }
   if(path===root+'/rights'&&method==='GET'){
     const {results}=await db.prepare('SELECT id,draft,live FROM individual_news ORDER BY modified_at DESC,id DESC').all();
     const images=[];
@@ -151,6 +184,11 @@ export async function individualApi(req,env,path,{json,err,readJson,admin}){
   if(ids.length){
     const {results}=await db.prepare('SELECT id FROM editor_images WHERE id IN ('+ids.map(()=>'?').join(',')+')').bind(...ids).all();
     if(results.length!==ids.length)return err(400,'Egy vagy több kép nem található.');
+  }
+  const proofIds=[...new Set([n.imageRights?.proofFile,...(n.blocks||[]).flatMap(b=>b.type==='image'?[b.rights?.proofFile]:b.type==='gallery'?b.images.map(p=>p.rights?.proofFile):[])].filter(Boolean))];
+  if(proofIds.length){
+    const {results}=await db.prepare('SELECT id FROM image_rights_proof WHERE id IN ('+proofIds.map(()=>'?').join(',')+')').bind(...proofIds).all();
+    if(results.length!==proofIds.length)return err(400,'Egy vagy több csatolt képengedély nem található. Töltsd fel újra vagy távolítsd el a hivatkozást.');
   }
   const draft=JSON.stringify(n),now=Date.now(),rev=crypto.randomUUID();
   const live=body.action==='publish'?draft:body.action==='unpublish'?null:old?.live??null;
