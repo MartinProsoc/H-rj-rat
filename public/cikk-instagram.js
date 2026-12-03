@@ -61,8 +61,9 @@ function render(canvas,data,photo){
  ctx.fillStyle='#F4F1EA';ctx.font=font(700,28);
  print(ctx,limit(ctx,wrap(ctx,'Szerző: '+(data.author||'Hírjárat'),TW),TW,2),X,1136,33);
  ctx.font=font(500,25);ctx.fillStyle='#D2CDC3';print(ctx,limit(ctx,wrap(ctx,data.date||'',TW),TW,1),X,1208,30);
- ctx.fillStyle='#EDB800';ctx.font=font(800,36,true);ctx.fillText('A TELJES CIKK: HIRJARAT.HU',X,1270);
- ctx.textAlign='right';ctx.fillText('→',1008,1270);ctx.textAlign='left';
+ if(data.source){ctx.font=font(500,23);print(ctx,limit(ctx,wrap(ctx,'Forrás: '+data.source,TW),TW,1),X,1240,26)}
+ ctx.fillStyle='#EDB800';ctx.font=font(800,34,true);ctx.fillText('A TELJES CIKK: HIRJARAT.HU',X,1282);
+ ctx.textAlign='right';ctx.fillText('→',1008,1282);ctx.textAlign='left';
  return canvas;
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={wrap,limit,fitted,render};
@@ -75,7 +76,7 @@ let version=0,file=null;
 async function generate(){
  const current=++version;file=null;preview.hidden=download.hidden=share.hidden=true;status.textContent='Kártya készítése…';
  try{
-   if(document.fonts?.load)await Promise.all([document.fonts.load(font(800,66,true)),document.fonts.load(font(700,28))]).catch(()=>{});
+   if(document.fonts?.load)await Promise.all([document.fonts.load(font(800,66,true)),document.fonts.load(font(700,28)),document.fonts.load(font(500,36)),document.fonts.load(font(800,28))]).catch(()=>{});
    let photo=null,warning='';
    if(toggle.checked&&/^\/api\/news-image\/[a-f0-9]{64}$/.test(data.photo||'')){
      try{photo=new Image();photo.src=data.photo;await photo.decode()}catch{photo=null;warning='A fotó nem tölthető be, szöveges kártya készült.'}
