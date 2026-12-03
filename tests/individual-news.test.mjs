@@ -144,18 +144,23 @@ test('publish rejects unverified images before touching the database',async()=>{
 
 test('explicit public author and Instagram export are escaped; legacy author remains Hírjárat',()=>{
  const id='12345678-1234-1234-1234-123456789012',p=new Map();
- const makeHtml=n=>articleDocument(addIndividualToSeo({editions:{}},p,[{...n,id,month:'2026-12',publishedAt:1000,modifiedAt:2000}]),'/hirek/2026-12/egyedi-'+id,'https://hirjarat.hu',p).html;
+ const makeHtml=(n,instagram=false)=>articleDocument(addIndividualToSeo({editions:{}},p,[{...n,id,month:'2026-12',publishedAt:1000,modifiedAt:2000}]),'/hirek/2026-12/egyedi-'+id,'https://hirjarat.hu',p,{instagram}).html;
  const n=cleanNews({...sample,author:'  Teszt  <Név>  ',imageCredit:'Fotós',imageRights:{license:'own',confirmed:true}});
  assert.equal(n.author,'Teszt <Név>');
- const html=makeHtml(publicNews(n));
+ const publicHtml=makeHtml(publicNews(n));
+ assert.ok(!publicHtml.includes('hj-instagram-open'));
+ assert.ok(!publicHtml.includes('hj-instagram-dialog'));
+ assert.ok(!publicHtml.includes('/cikk-instagram.js'));
+ const html=makeHtml(publicNews(n),true);
  assert.ok(html.includes('<strong>Teszt &lt;Név&gt;</strong>'));
  assert.ok(html.includes('data-author="Teszt &lt;Név&gt;"'));
  assert.ok(html.includes('data-photo="/api/news-image/'+sample.image+'"'));
  assert.ok(html.includes('/cikk-instagram.js'));
  assert.ok(html.includes('data-source="example.com"'));
- assert.ok(html.includes('"@type":"Person"'));
- assert.ok(makeHtml(cleanNews(sample)).includes('data-author="Hírjárat"'));
- assert.ok(makeHtml(cleanNews({...sample,imageRights:{license:'ccby'}})).includes('data-photo=""'));
+ assert.ok(publicHtml.includes('"@type":"Person"'));
+ assert.ok(!html.includes('application/ld+json'));
+ assert.ok(makeHtml(cleanNews(sample),true).includes('data-author="Hírjárat"'));
+ assert.ok(makeHtml(cleanNews({...sample,imageRights:{license:'ccby'}}),true).includes('data-photo=""'));
  assert.equal(cleanNews({...sample,author:'a'.repeat(120)}).author.length,100);
 });
 
@@ -198,7 +203,8 @@ test('reader preview requires permission, renders the saved draft and never chan
  assert.ok(!html.includes('application/ld+json'));
  assert.ok(!html.includes('og:title'));
  assert.ok(!html.includes('/cikk-instagram.js'));
- assert.ok(html.includes('id="hj-instagram-open" disabled'));
+ assert.ok(!html.includes('hj-instagram-open'));
+ assert.ok(!html.includes('hj-instagram-dialog'));
  assert.ok(!html.includes('Élő cím'));
  assert.equal(sql.prepare('SELECT live FROM individual_news WHERE id=?').get(id).live,row.live);
  assert.equal(publication.size,0);
