@@ -80,15 +80,19 @@ async function consumeFactor(env,u,code,now){
  const r=await db.prepare('DELETE FROM mfa_recovery WHERE user_id=? AND version=? AND digest=? AND EXISTS(SELECT 1 FROM account_mfa WHERE user_id=? AND version=?) RETURNING version').bind(u.id,row.version,digest,u.id,row.version).first();
  return r?.version||false;
 }
-async function activate(db,u,version,required,now){
- const expiry=now+(required?STAFF_MS:READER_MS);
- // The session must still exist and the exact MFA version must still be active.
- const row=await db.prepare('UPDATE session_security SET verified_version=?,pending_secret=NULL,pending_version=NULL WHERE session_id=? AND user_id=? AND EXISTS(SELECT 1 FROM sessions WHERE id=? AND expires_at>?) AND EXISTS(SELECT 1 FROM account_mfa WHERE user_id=? AND version=?) RETURNING session_id').bind(version,u.security_session,u.id,u.security_session,now,u.id,version).first();
- if(!row)return null;
- const changed=await db.prepare('UPDATE sessions SET expires_at=? WHERE id=? AND user_id=? AND expires_at>? RETURNING id').bind(expiry,u.security_session,u.id,now).first();
- return changed?Math.floor((expiry-now)/1000):null;
+async function activate(db,u,version,required,now,mint){
+ const expiry=required?u.security_created+STAFF_MS:now+READER_MS;
+ const next=await mint();
+ // Rotate the bearer token after MFA. The restricted token can never become a fully privileged token.
+ const result=await db.batch([
+  db.prepare('INSERT INTO sessions(id,user_id,expires_at) SELECT ?,user_id,? FROM sessions WHERE id=? AND user_id=? AND expires_at>? AND EXISTS(SELECT 1 FROM session_security WHERE session_id=? AND user_id=?) AND EXISTS(SELECT 1 FROM account_mfa WHERE user_id=? AND version=?)').bind(next.id,expiry,u.security_session,u.id,now,u.security_session,u.id,u.id,version),
+  db.prepare('INSERT INTO session_security(session_id,public_id,user_id,created_at,verified_version,device) SELECT ?,?,user_id,created_at,?,device FROM session_security WHERE session_id=? AND user_id=? AND EXISTS(SELECT 1 FROM sessions WHERE id=? AND user_id=?)').bind(next.id,crypto.randomUUID(),version,u.security_session,u.id,next.id,u.id),
+  db.prepare('DELETE FROM sessions WHERE id=? AND user_id=? AND EXISTS(SELECT 1 FROM session_security WHERE session_id=? AND user_id=?)').bind(u.security_session,u.id,next.id,u.id),
+  db.prepare('DELETE FROM session_security WHERE session_id=? AND user_id=? AND EXISTS(SELECT 1 FROM sessions WHERE id=? AND user_id=?)').bind(u.security_session,u.id,next.id,u.id)
+ ]);
+ return result[0].meta.changes&&result[1].meta.changes?{...next,seconds:Math.max(1,Math.floor((expiry-now)/1000))}:null;
 }
-export async function securityApi(req,env,path,u,{json,err,readJson,required,setCookie,notice}){
+export async function securityApi(req,env,path,u,{json,err,readJson,required,setCookie,notice,mint}){
  const db=env.DB,now=Date.now(),method=req.method,root='/api/auth/security';
  if(!u)return err(401,'Lépj be újra a fiókodba.');
  const full=sessionAllowed(u,required,now);
@@ -130,11 +134,11 @@ export async function securityApi(req,env,path,u,{json,err,readJson,required,set
     ...hashes.map(h=>db.prepare('INSERT INTO mfa_recovery(user_id,version,digest) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM account_mfa WHERE user_id=? AND version=?)').bind(u.id,version,h,u.id,version)),
    ]);
   }catch{return err(409,'A beállítást közben módosították. Lépj be újra.')}
-  const seconds=await activate(db,u,version,required,now);
-  if(!seconds)return err(409,'A munkamenet megszűnt. Lépj be újra.');
-  await db.batch([db.prepare('DELETE FROM sessions WHERE user_id=? AND id<>?').bind(u.id,u.security_session),db.prepare('DELETE FROM session_security WHERE user_id=? AND session_id<>?').bind(u.id,u.security_session)]);
+  const session=await activate(db,u,version,required,now,mint);
+  if(!session)return err(409,'A munkamenet megszűnt. Lépj be újra.');
+  await db.batch([db.prepare('DELETE FROM sessions WHERE user_id=? AND id<>?').bind(u.id,session.id),db.prepare('DELETE FROM session_security WHERE user_id=? AND session_id<>?').bind(u.id,session.id)]);
   await notice(u,previous?'Hitelesítő alkalmazás lecserélve':required?'Kétlépcsős azonosítás bekapcsolva, új munkatársi belépés':'Kétlépcsős azonosítás bekapcsolva');
-  return json({ok:true,codes},200,{'set-cookie':setCookie(seconds)});
+  return json({ok:true,codes},200,{'set-cookie':setCookie(session.seconds,session.token)});
  }
  if(path===root+'/verify'&&method==='POST'){
   if(full)return json({ok:true});
@@ -143,11 +147,11 @@ export async function securityApi(req,env,path,u,{json,err,readJson,required,set
   const a=await attempt(db,u.id,now);if(!a)return err(429,'Túl sok próbálkozás. Próbáld újra öt perc múlva.');
   const version=await consumeFactor(env,u,code,now);
   if(!version){if(a.attempts===5)await notice(u,'Többszöri sikertelen kétlépcsős azonosítás');return err(400,'Hibás, lejárt vagy már felhasznált kód.')}
-  const seconds=await activate(db,u,version,required,now);
-  if(!seconds)return err(409,'A munkamenet megszűnt. Lépj be újra.');
+  const session=await activate(db,u,version,required,now,mint);
+  if(!session)return err(409,'A munkamenet megszűnt. Lépj be újra.');
   if(required)await notice(u,'Új munkatársi bejelentkezés');
   if(!/^\d{6}$/.test(code))await notice(u,'Helyreállítási kóddal történt belépés');
-  return json({ok:true},200,{'set-cookie':setCookie(seconds)});
+  return json({ok:true},200,{'set-cookie':setCookie(session.seconds,session.token)});
  }
  if(!full)return err(403,'Előbb fejezd be a kétlépcsős azonosítást.');
  if(path===root+'/recovery'&&method==='POST'){
@@ -180,7 +184,7 @@ export async function securityApi(req,env,path,u,{json,err,readJson,required,set
    db.prepare('DELETE FROM session_security WHERE user_id=?').bind(u.id)
   ]);
   await notice(u,'Kétlépcsős azonosítás kikapcsolva');
-  return json({ok:true},200,{'set-cookie':setCookie(0)});
+  return json({ok:true},200,{'set-cookie':setCookie(0,'')});
  }
  if(path===root+'/sessions'&&method==='GET'){
   const {results}=await db.prepare('SELECT a.public_id AS id,a.created_at AS createdAt,a.device,s.expires_at AS expiresAt,CASE WHEN s.id=? THEN 1 ELSE 0 END AS current FROM sessions s LEFT JOIN session_security a ON a.session_id=s.id WHERE s.user_id=? AND s.expires_at>? ORDER BY a.created_at DESC').bind(u.security_session,u.id,now).all();
