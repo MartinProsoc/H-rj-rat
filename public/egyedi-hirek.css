@@ -146,3 +146,16 @@
  .hj-article-actions .btn,.hj-archive-action .btn{width:100%}
 }
 @media(prefers-reduced-motion:reduce){.hj-related-list a{transition:none}}
+
+/* Public byline and Instagram export */
+.hj-news-card .hj-byline,.hj-article-page .hj-article-header .hj-byline{font-size:15px;line-height:1.45;color:var(--ink);margin:0 0 8px;overflow-wrap:anywhere;font-weight:600}
+.hj-byline strong{font-weight:800}
+.hj-article-actions{flex-wrap:wrap;gap:10px}
+.hj-instagram-dialog{width:min(520px,calc(100% - 24px));max-height:90dvh;overflow:auto;overscroll-behavior:contain;margin:auto;padding:20px;border:1px solid var(--rule);border-radius:18px;background:var(--panel);color:var(--ink);box-shadow:0 20px 70px #0005}
+.hj-instagram-dialog::backdrop{background:#0009}
+.hj-instagram-head,.hj-instagram-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hj-instagram-head h2{font:800 30px/1.1 var(--display);margin:4px 0 12px}
+.hj-instagram-option{display:flex;align-items:center;gap:8px;margin:12px 0;font-weight:600}
+#hj-instagram-preview{display:block;width:100%;max-height:52dvh;object-fit:contain;background:var(--ground);border-radius:8px}
+#hj-instagram-status{font-size:14px;color:var(--muted);margin:10px 0}
+.hj-instagram-actions{justify-content:flex-start}

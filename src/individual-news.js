@@ -88,7 +88,7 @@ export function cleanNews(v){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(+d)||d.toISOString().slice(0,10)!==date)return null;
   const blocks=v.blocks===undefined?undefined:cleanBlocks(v.blocks);
   if(blocks===null)return null;
-  return {name:txt(v.name,180),summary:blocks===undefined?txt(v.summary,TEXT_LIMIT):blockText(blocks),source:txt(v.source,2000),date,category:txt(v.category,60),
+  return {name:txt(v.name,180),summary:blocks===undefined?txt(v.summary,TEXT_LIMIT):blockText(blocks),source:txt(v.source,2000),date,category:txt(v.category,60),author:txt(v.author,100).replace(/\s+/g,' '),
     image:imageId.test(v.image||'')?v.image:'',imageAlt:txt(v.imageAlt,200),imageCredit:txt(v.imageCredit,300),imageCaption:txt(v.imageCaption,300),...(imageId.test(v.image||'')&&v.imageRights?{imageRights:cleanRights(v.imageRights)}:{}),...(blocks===undefined?{}:{blocks})};
 }
 export function readyNews(n){return !!(n&&n.name&&n.summary&&n.source&&!n.summary.includes('['));}
