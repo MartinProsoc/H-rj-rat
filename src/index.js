@@ -1190,7 +1190,7 @@ export default {
       try { return await api(req, env, url); }
       catch (e) { console.error(e && e.stack || e); return err(500, 'Valami hiba történt. Próbáld újra.'); }
     }
-    if (['/szerkeszto', '/szerkeszto.html', '/kiadas', '/kiadas.html', '/moderacio', '/moderacio.html'].includes(url.pathname)) {
+    if (['/szerkeszto', '/szerkeszto.html', '/kiadas', '/kiadas.html', '/moderacio', '/moderacio.html', '/megfeleles', '/megfeleles.html'].includes(url.pathname)) {
       if (!env.DB) return new Response('A szerkesztő adatbázisa még nincs beállítva.', {
         status: 503,
         headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
