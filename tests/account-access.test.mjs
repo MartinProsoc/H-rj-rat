@@ -22,6 +22,7 @@ test('role assignment, suspension, session invalidation and revocation',async()=
  const sql=new DatabaseSync(':memory:');
  sql.exec('CREATE TABLE users(id TEXT PRIMARY KEY,name TEXT,email TEXT,created_at INTEGER); CREATE TABLE sessions(user_id TEXT); CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT)');
  for(const x of ACCESS_SCHEMA)sql.exec(x);
+ sql.exec('CREATE TABLE session_security(user_id TEXT)');
  for(const id of ['a','m','r','e']){sql.prepare('INSERT INTO users VALUES(?,?,?,?)').run(id,id,id+'@example.test',1);sql.prepare('INSERT INTO sessions VALUES(?)').run(id)}
  class Statement{
   constructor(s,args=[]){this.s=s;this.args=args}
@@ -30,7 +31,7 @@ test('role assignment, suspension, session invalidation and revocation',async()=
   async all(){return {results:sql.prepare(this.s).all(...this.args)}}
   async run(){return {meta:sql.prepare(this.s).run(...this.args)}}
  }
- const env={DB:{prepare:s=>new Statement(s)}};
+ const env={DB:{prepare:s=>new Statement(s),batch:async statements=>Promise.all(statements.map(s=>s.run()))}};
  const admin=u=>u?.email==='a@example.test';
  const get=async id=>accessUser(env,sql.prepare('SELECT * FROM users WHERE id=?').get(id));
  async function call(actor,id,body){
