@@ -132,6 +132,7 @@ test('explicit public author and Instagram export are escaped; legacy author rem
  assert.ok(html.includes('data-author="Teszt &lt;Név&gt;"'));
  assert.ok(html.includes('data-photo="/api/news-image/'+sample.image+'"'));
  assert.ok(html.includes('/cikk-instagram.js'));
+ assert.ok(html.includes('data-source="example.com"'));
  assert.ok(html.includes('"@type":"Person"'));
  assert.ok(makeHtml(cleanNews(sample)).includes('data-author="Hírjárat"'));
  assert.ok(makeHtml(cleanNews({...sample,imageRights:{license:'ccby'}})).includes('data-photo=""'));
