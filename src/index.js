@@ -1,3 +1,4 @@
+import { receiveCspReport } from './csp-report.js';
 // Hírjárat szerver: fiókok (e-mail és Google), kommentek, mentett megállók, értesítő az új térképről.
 // A statikus oldalt a Cloudflare assets szolgálja ki; ide az /api/* kérések és a nyitóoldal jutnak,
 // a napi levélküldést pedig a cron indítja (scheduled).
@@ -1182,7 +1183,8 @@ async function notifyNewEdition(env, budget) {
 const PAGE_HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
-  'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'",
+  'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; object-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'; report-uri /api/security/csp-report",
+  'content-security-policy-report-only': "style-src-attr 'none'; report-uri /api/security/csp-report",
   'x-frame-options': 'DENY',
   'permissions-policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
   'strict-transport-security': 'max-age=31536000',
@@ -1242,6 +1244,7 @@ async function homePage(req, env, url) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === '/api/security/csp-report') return receiveCspReport(req);
     if (url.pathname.startsWith('/api/')) {
       if (!env.DB) return err(503, 'A fiókok még nincsenek beállítva.');
       try { return await api(req, env, url); }

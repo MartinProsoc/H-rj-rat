@@ -1,0 +1,31 @@
+
+/* Mini animáció: a szerelvény elindul, a vonal vége előtt megtorpan (nincs tovább sín), majd visszatolat. */
+.ures{width:100%;max-width:640px;height:auto;margin:8px 0 20px;overflow:visible}
+.ures .sin{stroke:#E41F18;stroke-width:8;stroke-linecap:round}
+.ures .hiany{stroke:var(--rule);stroke-width:8;stroke-linecap:round;stroke-dasharray:2 14}
+.ures .allomas{fill:#E41F18}
+.ures .kozep{fill:#fff}
+.ures .ismeretlen{fill:none;stroke:var(--muted);stroke-width:4;stroke-dasharray:6 6}
+.ures text{font:700 20px var(--display);fill:var(--muted)}
+.ures .kerdo{font:800 22px var(--display);fill:var(--muted)}
+.ures .vonat{animation:jarat 6s cubic-bezier(.45,0,.3,1) infinite}
+.ures .vonat-test{animation:fekez 6s infinite;transform-origin:60px 0;transform-box:fill-box}
+.ures .fenyszoro{fill:var(--yellow);animation:villog 6s infinite}
+@keyframes jarat{
+  0%,8%{transform:translateX(0)}
+  40%{transform:translateX(300px)}
+  44%{transform:translateX(312px)}
+  48%,62%{transform:translateX(300px)}
+  92%,100%{transform:translateX(0)}
+}
+@keyframes fekez{
+  0%,38%,50%,100%{transform:skewX(0)}
+  42%{transform:skewX(-8deg)}
+  46%{transform:skewX(4deg)}
+}
+@keyframes villog{0%,46%,64%,100%{opacity:1}50%,54%,58%{opacity:.15}52%,56%,60%{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .ures .vonat,.ures .vonat-test,.ures .fenyszoro{animation:none}
+  .ures .vonat{transform:translateX(300px)}
+}
+
