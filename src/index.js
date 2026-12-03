@@ -8,6 +8,7 @@ import { cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml } fr
 import { NEWS_SCHEMA, loadNewsPublication } from './news-publication.js';
 import { INDIVIDUAL_SCHEMA, individualApi, listIndividual, addIndividualToSeo } from './individual-news.js';
 import { articlePreviewResponse } from './article-preview.js';
+import { TEAM_SCHEMA, teamApi } from './editorial-team.js';
 import { INCIDENT_SCHEMA, incidentApi } from './privacy-incidents.js';
 import { securityMailBody } from './security-mail.js';
 import { SECURITY_SCHEMA, staff, sessionAllowed, deviceLabel, securityApi, FRESH_MS, READER_MS } from './account-security.js';
@@ -96,6 +97,7 @@ const SCHEMA = [
   ...INCIDENT_SCHEMA,
   ...SECURITY_SCHEMA,
   ...ACCESS_SCHEMA,
+  ...TEAM_SCHEMA,
   ...MANUAL_POLICY_SCHEMA,
   `CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
@@ -208,6 +210,7 @@ async function deleteUser(env, userId) {
     env.DB.prepare('DELETE FROM mfa_attempts WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM account_access WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM account_access_log WHERE target = ? OR actor = ?').bind(userId,userId),
+    env.DB.prepare('DELETE FROM editorial_profiles WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
   ]);
 }
@@ -535,6 +538,7 @@ async function api(req, env, url) {
 
   const user = await currentUser(req, env);
 
+  if (path === '/api/team' || path.startsWith('/api/team/') || path === '/api/me/editorial-profile') return teamApi(req,env,path,user,{json,err,readJson});
   if (path === '/api/admin/accounts' || path.startsWith('/api/admin/accounts/')) return accessApi(req,env,url,user,{isAdmin,json,err,readJson});
 
   // --- saját fiók ---
