@@ -45,15 +45,25 @@ function photoHtml(photo,name,cover=false,preview=false){
   const license=rights&&Object.prototype.hasOwnProperty.call(IMAGE_LICENSES,rights.license)?IMAGE_LICENSES[rights.license]:null;
   const link=(url,label)=>httpUrl(url)?`<a href="${esc(httpUrl(url))}" rel="noopener noreferrer">${esc(label)}</a>`:'';
   const licenseText=license?(link(license.url||rights.licenseUrl,license.label)||esc(license.label)):'';
-  const caption=[photo.caption?esc(photo.caption):'',photo.credit?'Fotó: '+esc(photo.credit):'',link(rights?.sourceUrl,'Eredeti kép'),licenseText,rights?.changes?'Módosítás: '+esc(rights.changes):'',rights&&license?'Webes megjelenítéshez tömörítve'+(cover?', a hírkártyán vágott nézetben':'')+'.':''].filter(Boolean).join(' · ');
+  const credit=photo.credit?'Fotó: '+esc(photo.credit):'';
+  const details=[link(rights?.sourceUrl,'Eredeti kép'),licenseText].filter(Boolean).map(item=>`<span>${item}</span>`).join('');
+  const changes=rights?.changes?'Módosítás: '+esc(rights.changes):'';
+  const caption=[photo.caption?`<span class="hj-photo-caption">${esc(photo.caption)}</span>`:'',credit?`<span class="hj-photo-credit">${credit}</span>`:'',details?`<span class="hj-photo-meta">${details}</span>`:'',changes?`<span class="hj-photo-changes">${changes}</span>`:''].join('');
   return `<figure class="hj-article-image"><img src="${esc(url)}" alt="${esc(photo.alt||name)}"${cover?' fetchpriority="high"':' loading="lazy" decoding="async"'}>${caption?`<figcaption>${caption}</figcaption>`:''}</figure>`;
+}
+// Remove one existing outer quotation pair for legacy manually quoted blocks.
+function quoteText(value){
+  const text=String(value||'').trim();
+  const pairs=[['„','”'],['„','“'],['“','”'],['"','"'],['«','»'],['»','«'],['‘','’'],["'","'"]];
+  const pair=pairs.find(([open,close])=>text.startsWith(open)&&text.endsWith(close)&&text.length>2);
+  return pair?text.slice(pair[0].length,-pair[1].length).trim():text;
 }
 function blocksHtml(s,name,preview=false){
   if(!s.individual||!Array.isArray(s.blocks))return `<p class="hj-article-text">${esc(preview?s.summary:real(s.summary))}</p>`;
   return s.blocks.map(b=>{
     if(b.type==='text')return b.text.split(/\n\s*\n/).map(t=>`<p class="hj-article-text">${esc(t)}</p>`).join('');
     if(b.type==='heading')return `<h2 class="hj-article-heading">${esc(b.text)}</h2>`;
-    if(b.type==='quote')return `<blockquote class="hj-article-quote"><p>${esc(b.text)}</p>${b.credit?`<footer>${esc(b.credit)}</footer>`:''}</blockquote>`;
+    if(b.type==='quote')return `<blockquote class="hj-article-quote"><p>„${esc(quoteText(b.text))}”</p>${b.credit?`<footer><span aria-hidden="true">—</span> <cite>${esc(b.credit)}</cite></footer>`:''}</blockquote>`;
     if(b.type==='image')return photoHtml(b,name,false,preview);
     if(b.type==='gallery')return `<section class="hj-gallery" aria-label="Képgaléria"><div class="hj-gallery-track" tabindex="0" role="group" aria-label="Lapozható képek">${b.images.map(p=>photoHtml(p,name,false,preview)).join('')}</div><div class="hj-gallery-controls" hidden><button type="button" data-gallery-prev aria-label="Előző kép">←</button><span data-gallery-count aria-live="polite"></span><button type="button" data-gallery-next aria-label="Következő kép">→</button></div><p class="hj-gallery-hint">Lapozz a képek között.</p></section>`;
     return '';
