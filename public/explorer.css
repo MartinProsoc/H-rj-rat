@@ -129,14 +129,13 @@
   .sheet-expanded #explorerStoryBody{flex:1}
   .explorer-story.sheet-dragging,.explorer-story.sheet-settling{max-height:100dvh}
   .explorer-story.sheet-dragging{transition:none}
-  .explorer-story.sheet-settling{transition:height .18s ease,transform .18s ease;pointer-events:none}
+  .explorer-story.sheet-settling{transition:height .18s ease,transform .18s ease}
   .explorer-story-head,.explorer-story-nav{flex-shrink:0}
-  .explorer-story-nav{padding-bottom:max(8px,env(safe-area-inset-bottom))}
   .sheet-dragging .explorer-story-head,.sheet-dragging .sheet-handle{cursor:grabbing}
   #explorerStoryBody{overflow:auto;overscroll-behavior:contain;padding:8px 0}
   .explorer-story .card h3{font-size:32px}
   .explorer-story .card .story-summary{font-size:17px;line-height:1.6}
-  .explorer-story-nav{padding:8px 0;margin-top:0}
+  .explorer-story-nav{padding:8px 0 max(8px,env(safe-area-inset-bottom));margin-top:0}
   .explorer-entry{gap:16px;padding:20px;grid-template-columns:1fr}
   .explorer-page:has(.explorer-story:not([hidden])){padding-bottom:53dvh}
   .explorer .reader-nav{max-width:none}
