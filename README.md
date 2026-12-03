@@ -69,6 +69,8 @@ A fiókokhoz ezeket kell egyszer beállítani a Cloudflare-en, a `hirjarat` Work
 
 Az adatbázist (D1, `hirjarat`) a Cloudflare az első deploykor magától létrehozza. Ha a build mégis D1-hibával áll meg: Storage & Databases → D1 → Create, név `hirjarat`, majd a kapott `database_id`-t írd be a `wrangler.jsonc`-be.
 
+**Hírértesítő.** Az új havi térképek leveleihez a Fiókom oldalon külön jelölőnégyzet és Feliratkozás gomb szükséges. A `newsletter_consent` táblát a Worker automatikusan létrehozza; csak az ebben szereplő aktív hozzájárulások alapján küld a napi feladat. A korábbi `users.notify` érték önmagában nem jogosít küldésre, ezért a meglévő fiókoknak is újra fel kell iratkozniuk. A hozzájárulás időpontját és szövegverzióját rögzítjük; leiratkozáskor vagy fióktörléskor az aktív rekord törlődik. A belépési, inaktivitási és adatkezelési levelek ettől függetlenek.
+
 **Levelek.** A leveleket a Cloudflare küldi (`EMAIL` kötés a `wrangler.jsonc`-ben; Workers Paid csomag és a Compute → Email Service → Email Sending alatt beállított `hirjarat.hu` kell hozzá). Ha az nem megy, a Resend küldi őket. Minden nap 8:00-kor (UTC) indul a napi kör: előbb a jóváhagyott adatvédelmi levél, aztán az inaktív fiókok figyelmeztetése, végül az értesítő a legújabb közzétett hónapról. Naponta legfeljebb 900 levél megy (`MAIL_DAILY_MAX`, a Cloudflare napi 1000-es keretéből 100 marad a belépő linkekre), ebből Resenden legfeljebb 80 (`NOTIFY_DAILY_MAX`). Aki aznap nem fért bele, másnap kapja meg.
 
 Helyi kipróbálás: `npx wrangler dev --var ADMIN_EMAILS:te@pelda.hu`. A levelek ilyenkor nem mennek ki, hanem a `.wrangler/tmp/email/` mappába íródnak, onnan kimásolható a belépő link.
