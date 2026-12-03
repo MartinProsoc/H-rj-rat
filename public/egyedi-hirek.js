@@ -149,10 +149,11 @@ if(admin){
    data.image=picture;if(picture)data.imageRights=coverRights;
    if(action==='publish'){
      const missing=[];
-     if(picture&&!window.HJImageRights.ready(coverRights,data.imageCredit))missing.push('Borítókép');
+     const addRightsIssues=(label,rights,credit)=>{const errors=window.HJImageRights.issues(rights,credit);if(errors.length)missing.push(label+': '+errors.join(' '))};
+     if(picture)addRightsIssues('Borítókép',coverRights,data.imageCredit);
      data.blocks.forEach((b,i)=>{
-       if(b.type==='image'&&!window.HJImageRights.ready(b.rights,b.credit))missing.push((i+1)+'. blokk képe');
-       if(b.type==='gallery')b.images.forEach((p,j)=>{if(!window.HJImageRights.ready(p.rights,p.credit))missing.push((i+1)+'. blokk / '+(j+1)+'. kép')});
+       if(b.type==='image')addRightsIssues((i+1)+'. blokk képe',b.rights,b.credit);
+       if(b.type==='gallery')b.images.forEach((p,j)=>addRightsIssues((i+1)+'. blokk / '+(j+1)+'. kép',p.rights,p.credit));
      });
      if(missing.length){const msg='Ellenőrizd a képfelhasználási adatokat: '+missing.join(', ')+'.';status.textContent=msg;$('hj-block-status').textContent=msg;document.querySelectorAll('.hj-rights summary[data-complete="false"]').forEach(x=>x.parentElement.open=true);document.querySelector('.hj-rights summary[data-complete="false"]')?.scrollIntoView({block:'center'});return}
    }
