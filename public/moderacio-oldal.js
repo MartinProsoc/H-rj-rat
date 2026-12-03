@@ -46,6 +46,20 @@ function loadNewsReports(){
 }
 loadNewsReports();
 
+// A felülvizsgálat rögzítése az értesítési verziótól független.
+(function(){
+  var box=document.getElementById('policyReview'),state=document.getElementById('policyReviewState'),btn=document.getElementById('policyReviewed');
+  var endpoint='/api/admin/policy-review';
+  function date(ms){return new Date(ms).toLocaleDateString('hu-HU',{year:'numeric',month:'long',day:'numeric',timeZone:'Europe/Budapest'})}
+  function show(d){box.hidden=false;state.textContent='Utolsó felülvizsgálat: '+date(d.reviewedAt)+' · Következő: '+date(d.nextReviewAt)+(d.due?' – Esedékes.':'');}
+  HJ.me().then(function(u){if(u&&u.admin)HJ.api(endpoint).then(show,function(e){box.hidden=false;btn.disabled=true;state.textContent=e.message})});
+  btn.onclick=function(){
+    if(!confirm('Elvégezted az adatkezelés és a dokumentumok teljes felülvizsgálatát?'))return;
+    btn.disabled=true;
+    HJ.api(endpoint,{method:'POST',body:{reviewed:true}}).then(show,function(e){state.textContent=e.message}).finally(function(){btn.disabled=false});
+  };
+})();
+
 // Az adatkezelési tájékoztató változásáról szóló levél csak a szerkesztő jóváhagyása után megy ki.
 var pol=document.getElementById('policy'),polGo=document.getElementById('policyGo'),polEdit=document.getElementById('policyEdit'),polForm=document.getElementById('policyForm');
 function showPolicy(d){

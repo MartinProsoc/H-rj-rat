@@ -9,7 +9,7 @@ HJ.me().then(function(u){
   if(back&&back.charAt(0)==='/'&&back.charAt(1)!=='/'&&back.indexOf('/belepes')!==0&&back.indexOf('/fiok')!==0){location.replace(back);return}
   $('account').hidden=false;
   $('who').textContent='Belépve: '+(u.email||'Google-fiók')+(u.google?' (Google)':'');
-  $('name').value=u.name;$('notify').checked=u.notify;
+  $('name').value=u.name; renderNewsletter(u.notify, !!u.email);
   $('modLink').hidden=!(u.canEdit||u.canModerate);
   $('editorLink').hidden=!u.canEdit;
   $('moderatorLink').hidden=!(u.canEdit||u.canModerate);
@@ -19,8 +19,26 @@ HJ.me().then(function(u){
 });
 $('profileForm').addEventListener('submit',function(ev){
   ev.preventDefault();
-  HJ.api('/api/me',{method:'PATCH',body:{name:$('name').value,notify:$('notify').checked}}).then(function(){$('profileMsg').textContent='Elmentve.'},function(e){$('profileMsg').textContent=e.message});
+  HJ.api('/api/me',{method:'PATCH',body:{name:$('name').value}}).then(function(){$('profileMsg').textContent='Elmentve.'},function(e){$('profileMsg').textContent=e.message});
 });
+function renderNewsletter(subscribed, hasEmail){
+  $('notify').checked=false;
+  $('newsletterState').textContent=!hasEmail?'A feliratkozáshoz e-mail-cím szükséges.':subscribed?'Feliratkozva.':'Nem vagy feliratkozva.';
+  $('newsletterForm').hidden=!hasEmail||subscribed;
+  $('unsubscribeBtn').hidden=!subscribed;
+}
+function changeNewsletter(subscribe){
+  $('subscribeBtn').disabled=true;$('unsubscribeBtn').disabled=true;
+  $('newsletterMsg').textContent='';
+  HJ.api('/api/me/newsletter',{method:'POST',body:{subscribe:subscribe,version:'2026-12-03-v1'}}).then(function(d){
+    renderNewsletter(d.subscribed,true);
+    $('newsletterMsg').textContent=d.subscribed?'Sikeresen feliratkoztál.':'Sikeresen leiratkoztál.';
+  },function(e){$('newsletterMsg').textContent=e.message}).finally(function(){
+    $('subscribeBtn').disabled=false;$('unsubscribeBtn').disabled=false;
+  });
+}
+$('newsletterForm').addEventListener('submit',function(ev){ev.preventDefault();if($('notify').checked)changeNewsletter(true)});
+$('unsubscribeBtn').addEventListener('click',function(){changeNewsletter(false)});
 $('logout').addEventListener('click',function(){HJ.api('/api/auth/logout',{method:'POST'}).then(function(){location.href='/'})});
 $('deleteAcc').addEventListener('click',function(){
   if(!confirm('Biztosan törlöd a fiókodat? A hozzászólásaid és a mentett megállóid is törlődnek, és ez nem vonható vissza.'))return;

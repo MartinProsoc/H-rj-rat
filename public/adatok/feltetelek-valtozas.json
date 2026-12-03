@@ -1,8 +1,11 @@
 {
-  "verzio": "2026-12-02",
-  "hatalyos": "2026. december 2.",
+  "verzio": "2026-12-03",
+  "hatalyos": "A felülvizsgált szöveg közzétételétől.",
   "valtozasok": [
-    "Pontosítottuk a moderációt, a felfüggesztést, a kitiltást és a döntések felülvizsgálatának lehetőségét."
+    "Pontosítottuk a fiókszolgáltatás, a hozzászólások és az inaktív fiókok törlésének feltételeit.",
+    "A tartalomfelhasználás szabályaihoz külön szerzői jogi tájékoztatót hoztunk létre."
   ],
-  "dokumentumLenyomat": "b52bedf5280af865495d8464ba042fc3a66a8670c969c11a3bc764e2393ee88b"
+  "dokumentumLenyomat": "9122318e42debfcfcbbf74413f6dbeade8bf830582dba8f417e8f3d225ba9458",
+  "revizio": "2026-12-03.1",
+  "kategoria": "erdemi"
 }

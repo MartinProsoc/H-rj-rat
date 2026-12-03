@@ -10,6 +10,7 @@ import { INDIVIDUAL_SCHEMA, individualApi, listIndividual, addIndividualToSeo } 
 import { ACCESS_SCHEMA, accessUser, accessApi, isBlocked, blockedMessage, canEdit, canModerate } from './account-access.js';
 import { MANUAL_POLICY_SCHEMA, manualMailApi, activeManualMail, manualCounts } from './manual-policy-mail.js';
 
+const NEWSLETTER_CONSENT_VERSION = '2026-12-03-v1';
 const SESSION_COOKIE = 'hj_session';
 const SESSION_DAYS = 90;
 const LOGIN_LINK_MINUTES = 15;
@@ -30,11 +31,15 @@ const SCHEMA = [
     email TEXT UNIQUE,
     google_sub TEXT UNIQUE,
     name TEXT NOT NULL,
-    notify INTEGER NOT NULL DEFAULT 1,
+    notify INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     last_seen INTEGER,
     warned_at INTEGER,
     unsub TEXT)`,
+  `CREATE TABLE IF NOT EXISTS newsletter_consent (
+    user_id TEXT PRIMARY KEY,
+    accepted_at INTEGER NOT NULL,
+    version TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -154,7 +159,7 @@ async function currentUser(req, env) {
   if (!token) return null;
   const id = await sha256(token);
   const rawUser = await env.DB.prepare(
-    'SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?'
+    'SELECT u.*, nc.accepted_at AS newsletter_accepted_at FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN newsletter_consent nc ON nc.user_id = u.id WHERE s.id = ? AND s.expires_at > ?'
   ).bind(id, now()).first();
   const user = await accessUser(env, rawUser);
   if (isBlocked(user) && !isAdmin(env, user)) return null;
@@ -186,6 +191,7 @@ async function deleteUser(env, userId) {
     env.DB.prepare('DELETE FROM comments WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM favorites WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM notified WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM newsletter_consent WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM policy_notified WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM manual_policy_sent WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
@@ -203,7 +209,7 @@ async function startSession(env, userId) {
 }
 
 function publicUser(env, u) {
-  return u ? { id: u.id, name: u.name, email: u.email, notify: !!u.notify, google: !!u.google_sub, admin: isAdmin(env, u), role: isAdmin(env,u)?'admin':u.role||'reader', canEdit: canEdit(u,isAdmin(env,u)), canModerate: canModerate(u,isAdmin(env,u)) } : null;
+  return u ? { id: u.id, name: u.name, email: u.email, notify: !!u.email && u.newsletter_accepted_at != null, google: !!u.google_sub, admin: isAdmin(env, u), role: isAdmin(env,u)?'admin':u.role||'reader', canEdit: canEdit(u,isAdmin(env,u)), canModerate: canModerate(u,isAdmin(env,u)) } : null;
 }
 
 // Levélküldés: először a Cloudflare (EMAIL kötés, nincs napi korlátja, de a Workers Paid csomag kell hozzá),
@@ -357,7 +363,7 @@ async function upsertUser(env, { email, googleSub, name }) {
   // A Google-ből érkező név is átmegy a szűrőn; ha nem felel meg, semleges nevet kap.
   const given = cleanName(name);
   const display = given && !checkName(given) ? given : 'Olvasó ' + id.slice(0, 4);
-  await env.DB.prepare('INSERT INTO users (id, email, google_sub, name, notify, created_at) VALUES (?, ?, ?, ?, 1, ?)')
+  await env.DB.prepare('INSERT INTO users (id, email, google_sub, name, notify, created_at) VALUES (?, ?, ?, ?, 0, ?)')
     .bind(id, email || null, googleSub || null, display, now()).run();
   return env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
 }
@@ -476,8 +482,12 @@ async function api(req, env, url) {
     if (method === 'GET') return redirect(`/leiratkozas?t=${encodeURIComponent(t)}`);
     if (method !== 'POST') return err(405, 'Nem támogatott kérés.');
     if (!/^[A-Za-z0-9_-]{20,64}$/.test(t)) return err(400, 'Ez a leiratkozó link nem érvényes.');
-    const { meta } = await env.DB.prepare('UPDATE users SET notify = 0 WHERE unsub = ?').bind(t).run();
-    if (!meta.changes) return err(404, 'Ez a leiratkozó link nem érvényes, vagy a fiókot már töröltük.');
+    const target = await env.DB.prepare('SELECT id FROM users WHERE unsub = ?').bind(t).first();
+    if (!target) return err(404, 'Ez a leiratkozó link nem érvényes, vagy a fiókot már töröltük.');
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM newsletter_consent WHERE user_id = ?').bind(target.id),
+      env.DB.prepare('UPDATE users SET notify = 0 WHERE id = ?').bind(target.id),
+    ]);
     return json({ ok: true });
   }
 
@@ -497,9 +507,31 @@ async function api(req, env, url) {
       const bad = checkName(name, { admin: isAdmin(env, user) });
       if (bad) return err(400, bad);
     }
-    const notify = body.notify !== undefined ? (body.notify ? 1 : 0) : user.notify;
-    await env.DB.prepare('UPDATE users SET name = ?, notify = ? WHERE id = ?').bind(name, notify, user.id).run();
-    return json({ user: publicUser(env, { ...user, name, notify }) });
+    // A régi kliens notify mezője nem adhat hozzájárulást; a névmentés külön művelet.
+    await env.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, user.id).run();
+    return json({ user: publicUser(env, { ...user, name }) });
+  }
+
+  // Külön, kifejezett feliratkozási művelet. A régi notify érték nem bizonyíték.
+  if (path === '/api/me/newsletter' && method === 'POST') {
+    if (!user) return err(401, 'Ehhez be kell lépned.');
+    const body = await readJson(req);
+    if (!body || typeof body.subscribe !== 'boolean') return err(400, 'Érvénytelen választás.');
+    if (body.subscribe) {
+      if (!user.email) return err(400, 'A feliratkozáshoz e-mail-cím szükséges.');
+      if (body.version !== NEWSLETTER_CONSENT_VERSION) return err(400, 'Frissítsd az oldalt, és olvasd el a feliratkozás feltételeit.');
+      await env.DB.batch([
+        env.DB.prepare('INSERT OR IGNORE INTO newsletter_consent (user_id, accepted_at, version) SELECT id, ?, ? FROM users WHERE id = ? AND email IS NOT NULL').bind(now(), NEWSLETTER_CONSENT_VERSION, user.id),
+        env.DB.prepare('UPDATE users SET notify = 1 WHERE id = ? AND EXISTS (SELECT 1 FROM newsletter_consent WHERE user_id = ?)').bind(user.id, user.id),
+      ]);
+    } else {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM newsletter_consent WHERE user_id = ?').bind(user.id),
+        env.DB.prepare('UPDATE users SET notify = 0 WHERE id = ?').bind(user.id),
+      ]);
+    }
+    const consent = await env.DB.prepare('SELECT accepted_at FROM newsletter_consent WHERE user_id = ?').bind(user.id).first();
+    return json({ subscribed: !!consent });
   }
 
   if (path === '/api/me' && method === 'DELETE') {
@@ -693,6 +725,18 @@ async function api(req, env, url) {
     }});
   }
 
+  if (path === '/api/admin/policy-review' && (method === 'GET' || method === 'POST')) {
+    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    if (method === 'POST') {
+      const body = await readJson(req);
+      if (!body || body.reviewed !== true) return err(400, 'Erősítsd meg a felülvizsgálat elvégzését.');
+      await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('policy_reviewed_at', ?)").bind(String(now())).run();
+    }
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'policy_reviewed_at'").first();
+    const reviewedAt = row ? Number(row.value) : Date.UTC(2026, 11, 3);
+    return json({ reviewedAt, nextReviewAt: reviewedAt + 90 * 86400000, due: now() >= reviewedAt + 90 * 86400000 });
+  }
+
   if (path === '/api/admin/policy' && (method === 'GET' || method === 'POST')) {
     if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
     const p = await syncPolicy(env);
@@ -776,19 +820,23 @@ async function syncPolicy(env) {
   const res = await env.ASSETS.fetch('https://hirjarat.hu/adatok/adatvedelem-valtozas.json');
   if (!res.ok) return null;
   const change = await res.json();
+  // A revizio és a dokumentumLenyomat nem indít új levelet.
   const version = String(change.verzio || '');
   if (!version) return null;
   const items = (Array.isArray(change.valtozasok) ? change.valtozasok : []).map(String);
   const setting = (key) => env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first();
   const row = await setting('policy_version');
-  // Az első futáskor a kint lévő változatot mindenki már ismeri (a regisztrációkor ezt fogadta el).
+  // Az első futáskor meglévő fiókoknál is létrehozunk jóváhagyásra váró értesítést.
   if (!row) {
-    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('policy_version', ?)").bind(version).run();
-    return { change, version, since: null };
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('policy_version', ?)").bind(version),
+      env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('policy_since', ?)").bind(String(Date.now())),
+    ]);
+    // Az első futáskor is mentjük a pontokat, hogy következő verziónál átvihetők legyenek.
   }
   const readList = async (key) => { try { return JSON.parse((await setting(key) || {}).value || '[]'); } catch { return []; } };
   let carry = await readList('policy_carry');
-  if (row.value !== version) {
+  if (row && row.value !== version) {
     // Ha az előző változásról még nem ment levél (nem hagyták jóvá, és azt sem mondták, hogy nem kell),
     // a pontjai átkerülnek az újba, így az egymás utáni változásokról egyetlen levél megy ki.
     const prevSince = await setting('policy_since');
@@ -1046,19 +1094,18 @@ async function notifyNewEdition(env, budget) {
   // Aki ma nem fért bele a keretbe, a következő napokon kapja meg.
   if (!canSend(env, budget)) return;
   const { results } = await env.DB.prepare(
-    `SELECT id, email, unsub FROM users WHERE notify = 1 AND email IS NOT NULL
-     AND id NOT IN (SELECT user_id FROM notified WHERE edition = ?) ORDER BY created_at LIMIT ?`
+    `SELECT u.id, u.email, u.unsub FROM users u JOIN newsletter_consent nc ON nc.user_id = u.id WHERE u.email IS NOT NULL
+     AND u.id NOT IN (SELECT user_id FROM notified WHERE edition = ?) ORDER BY u.created_at LIMIT ?`
   ).bind(latest, budget.total).all();
   for (const u of results) {
     if (!canSend(env, budget)) break;
     try {
-      let unsub = u.unsub;
-      if (!unsub) {
-        unsub = randomToken();
-        await env.DB.prepare('UPDATE users SET unsub = ? WHERE id = ?').bind(unsub, u.id).run();
-      }
-      const m = editionMailBody(env, ed, latest, unsub);
-      await sendFromBudget(env, budget, u.email, m.subject, m.text, m.html, m.headers);
+      // Közvetlenül küldés előtt újra ellenőrizzük a feliratkozást.
+      await env.DB.prepare('UPDATE users SET unsub = COALESCE(unsub, ?) WHERE id = ?').bind(randomToken(), u.id).run();
+      const active = await env.DB.prepare('SELECT u.email, u.unsub FROM users u JOIN newsletter_consent nc ON nc.user_id = u.id WHERE u.id = ? AND u.email IS NOT NULL').bind(u.id).first();
+      if (!active) continue;
+      const m = editionMailBody(env, ed, latest, active.unsub);
+      await sendFromBudget(env, budget, active.email, m.subject, m.text, m.html, m.headers);
       await env.DB.prepare('INSERT OR IGNORE INTO notified (user_id, edition) VALUES (?, ?)').bind(u.id, latest).run();
     } catch (e) { console.error('notify failed', e && e.message); break; }
   }

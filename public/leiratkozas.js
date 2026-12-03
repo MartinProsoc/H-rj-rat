@@ -9,7 +9,7 @@ btn.addEventListener('click',function(){
   btn.disabled=true;
   HJ.api('/api/leiratkozas?t='+encodeURIComponent(t),{method:'POST'}).then(function(){
     btn.hidden=true;document.getElementById('ask').hidden=true;
-    say('Kész, leiratkoztál. Több értesítőt nem küldünk.');
+    say('Kész, leiratkoztál a havi térkép értesítőjéről. A fiókkal és az adatkezeléssel kapcsolatos szükséges leveleket továbbra is megkaphatod.');
   },function(e){btn.disabled=false;say(e.message)});
 });
 })();

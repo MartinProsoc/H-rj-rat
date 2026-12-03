@@ -1,9 +1,12 @@
 {
-  "verzio": "2026-12-02",
-  "hatalyos": "2026. december 2.",
+  "verzio": "2026-12-03",
+  "hatalyos": "A felülvizsgált szöveg közzétételétől.",
   "valtozasok": [
-    "Bevezettük a munkatársi szerepkörök és a fiókkorlátozások kezelését, valamint a módosítások naplózását.",
-    "Pontosítottuk a moderátorok és az adminisztrátor adat-hozzáférését, az előzetes hozzászólás-jóváhagyást és a nyilvános munkatársi jelvényeket."
+    "Pontosítottuk a fióktörlést, a naplózott adatokat, a mentéseket, az értesítők működését és a szolgáltatók szerepét.",
+    "Az új havi térképek értesítője külön, önkéntes feliratkozáshoz kötött. A régi automatikus beállítás nem jogosít küldésre; a hozzájárulás időpontját és verzióját rögzítjük, és a leiratkozáskor töröljük az aktív hozzájárulási rekordot.",
+    "Az értesítések külön érdemi verzióhoz kötődnek; a kisebb szövegjavítások nem indítanak új értesítést."
   ],
-  "dokumentumLenyomat": "bb9b144c32976b9a6c2d67965bd1b4e55add61a232a6d25827c8c18f099ed1e7"
+  "dokumentumLenyomat": "9b4a97d29aadc2828cc34a1e04cead68f81e5e6b353419ad1e4359ac0a0a4b6c",
+  "revizio": "2026-12-03.1",
+  "kategoria": "erdemi"
 }

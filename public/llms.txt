@@ -8,10 +8,11 @@
 - [Archívum](https://hirjarat.hu/archivum): az összes közzétett hónap, kereséssel
 - [Rólunk](https://hirjarat.hu/rolunk): mi a Hírjárat, hogyan válogatunk, kapcsolat
 - [Felhasználási feltételek](https://hirjarat.hu/feltetelek): a tartalom felhasználása forrásmegjelöléssel
+- [Szerzői jogok](https://hirjarat.hu/copyright): idézés, megosztás, engedélykérés és adatbányászati jogfenntartás
 - [Adatkezelési tájékoztató](https://hirjarat.hu/adatvedelem)
 
 ## Adatok
 
 - [Közzétett térképek JSON-ban](https://hirjarat.hu/api/terkep): hónapok, vonalak, megállók (dátum, cím, összefoglaló, forrás)
 
-Ha idézed, nevezd meg a Hírjáratot, és linkeld a hónap oldalát.
+Ha jogszerűen idézed, nevezd meg a Hírjáratot, és linkeld a hónap oldalát. A nyilvános API és ez a fájl nem jelent AI-tanítási vagy adatbányászati engedélyt; lásd a szerzői jogi tájékoztatót.

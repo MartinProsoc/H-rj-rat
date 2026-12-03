@@ -1,0 +1,32 @@
+[
+  {
+    "location": "/hirek/",
+    "tdm-reservation": 1,
+    "tdm-policy": "https://hirjarat.hu/copyright"
+  },
+  {
+    "location": "/api/terkep",
+    "tdm-reservation": 1,
+    "tdm-policy": "https://hirjarat.hu/copyright"
+  },
+  {
+    "location": "/archivum",
+    "tdm-reservation": 1,
+    "tdm-policy": "https://hirjarat.hu/copyright"
+  },
+  {
+    "location": "/index.html",
+    "tdm-reservation": 1,
+    "tdm-policy": "https://hirjarat.hu/copyright"
+  },
+  {
+    "location": "/$",
+    "tdm-reservation": 1,
+    "tdm-policy": "https://hirjarat.hu/copyright"
+  },
+  {
+    "location": "/?*",
+    "tdm-reservation": 1,
+    "tdm-policy": "https://hirjarat.hu/copyright"
+  }
+]

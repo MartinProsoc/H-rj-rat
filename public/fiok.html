@@ -23,10 +23,22 @@
   <form id="profileForm" class="stack">
     <label for="name">Megjelenő név a hozzászólásoknál</label>
     <input id="name" maxlength="40" required>
-    <label class="check"><input id="notify" type="checkbox"> Kérek e-mailt, ha megjelent az új havi térkép</label>
     <button class="btn" type="submit">Mentés</button>
     <p class="hint" id="profileMsg" role="status"></p>
   </form>
+
+  <section id="newsletter">
+    <h2>Hírértesítő</h2>
+    <p>Opcionális e-mailes értesítés a Hírjárat új havi térképeiről. A feliratkozás nem feltétele a fiók használatának.</p>
+    <p class="hint" id="newsletterState" role="status"></p>
+    <form id="newsletterForm" class="stack" hidden>
+      <label class="check"><input id="notify" type="checkbox" required> Hozzájárulok, hogy a Hírjárat az e-mail-címemre értesítőt küldjön az új havi térképekről.</label>
+      <p class="hint">A hozzájárulás bármikor visszavonható itt vagy a levél leiratkozási hivatkozásával. Részletek: <a href="/adatvedelem">adatkezelési tájékoztató</a>.</p>
+      <button class="btn" type="submit" id="subscribeBtn">Feliratkozás</button>
+    </form>
+    <button class="btn ghost" type="button" id="unsubscribeBtn" hidden>Leiratkozás</button>
+    <p class="hint" id="newsletterMsg" role="status"></p>
+  </section>
 
   <h2>Elmentett megállók</h2>
   <ul class="favlist" id="favs"></ul>
@@ -47,7 +59,7 @@
 </main>
 <footer class="foot"><div class="wrap">
   <span>© 2026 Hírjárat</span>
-  <span><a href="/rolunk.html#impresszum">Kapcsolat</a> · <a href="/adatvedelem.html">Adatvédelem</a> · <a href="/feltetelek.html">Feltételek</a></span>
+  <span><a href="/rolunk.html#impresszum">Kapcsolat</a> · <a href="/adatvedelem.html">Adatvédelem</a> · <a href="/feltetelek.html">Feltételek</a> · <a href="/copyright">Szerzői jogok</a></span>
 </div></footer>
 <script src="/fiok.js"></script>
 <script src="/tajekoztato.js" defer></script>

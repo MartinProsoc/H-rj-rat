@@ -1,4 +1,4 @@
-// A tájékoztatók szövegéből képzett verziót csak az értesítés bezárásakor jegyezzük meg.
+// Értesítési verzió: csak érdemi változáskor nő; a dokumentumlenyomat kizárólag integritásellenőrzés.
 (function(){
 'use strict';
 var documents=[
@@ -6,7 +6,7 @@ var documents=[
   {path:'/feltetelek.html',title:'Felhasználási feltételek',summary:'/adatok/feltetelek-valtozas.json'}
 ];
 if(documents.some(function(d){return location.pathname===d.path||location.pathname===d.path.replace('.html','')}))return;
-var key='hj-policy-seen-v1';
+var key='hj-policy-seen-v2';
 function fingerprint(html){
   var main=new DOMParser().parseFromString(html,'text/html').querySelector('main');
   if(!main)throw new Error('Hiányzó tájékoztató');
@@ -27,7 +27,7 @@ function show(current){
   var title=document.createElement('h2');title.id='policy-title';
   title.textContent=changed.some(function(d){return seen[d.path]})?'Változtak a tájékoztatóink':'Adatvédelem és felhasználási feltételek';
   var description=document.createElement('p');description.id='policy-description';
-  description.textContent='Kérjük, ismerd meg az aktuális tájékoztatókat. Bezárás után ebben a böngészőben csak újabb változáskor jelezzük őket.';
+  description.textContent='Kérjük, ismerd meg az aktuális tájékoztatókat. Bezárás után ebben a böngészőben csak újabb, érdemi változáskor jelezzük őket.';
   var list=document.createElement('ul');
   changed.forEach(function(d){
     var item=document.createElement('li'),a=document.createElement('a');
@@ -44,28 +44,28 @@ function show(current){
   var button=document.createElement('button');button.type='button';button.textContent='Rendben, bezárom';button.autofocus=true;
   button.addEventListener('click',function(){dialog.close()});
   dialog.addEventListener('close',function(){
-    current.forEach(function(d){seen[d.path]=d.version});
-    current.forEach(function(d){try{localStorage.removeItem(key+'-text-'+d.path)}catch(e){}});
+    changed.forEach(function(d){seen[d.path]=d.version});
+    current.forEach(function(d){try{localStorage.removeItem('hj-policy-seen-v1-text-'+d.path)}catch(e){}});
     try{localStorage.setItem(key,JSON.stringify(seen))}catch(e){}
     dialog.remove();if(previous&&previous.isConnected)previous.focus();
   });
   dialog.append(title,description,list,button);document.body.appendChild(dialog);dialog.showModal();
 }
-// Csak a kézzel megírt, pontosan ehhez a dokumentumszöveghez tartozó összefoglaló látszik.
-function summaryItems(change,version){
-  if(!change||change.dokumentumLenyomat!==version||!Array.isArray(change.valtozasok))return [];
-  return change.valtozasok.filter(function(text){return typeof text==='string'&&text.trim()}).map(function(text){return text.trim()});
+// A változat az értesítési verzió, NEM a dokumentum szövegének lenyomata.
+function loadDocument(d){
+  return fetch(d.summary,{cache:'no-cache',credentials:'omit'}).then(function(r){
+    if(!r.ok)throw new Error('Nincs verzióadat');return r.json();
+  }).then(function(change){
+    if(!change||typeof change.verzio!=='string'||!change.verzio.trim())throw new Error('Hiányzó értesítési verzió');
+    return fetch(d.path,{cache:'no-cache',credentials:'omit'}).then(function(r){
+      if(!r.ok)throw new Error('Nem elérhető tájékoztató');return r.text();
+    }).then(fingerprint).then(function(hash){
+      var items=change.dokumentumLenyomat===hash&&Array.isArray(change.valtozasok)?change.valtozasok.filter(function(t){return typeof t==='string'&&t.trim()}):[];
+      return {path:d.path,title:d.title,version:change.verzio,items:items};
+    });
+  }).catch(function(){return null});
 }
-function loadSummary(path,version){
-  return fetch(path,{cache:'no-cache',credentials:'omit'}).then(function(r){
-    if(!r.ok)throw new Error('Nincs összefoglaló');return r.json();
-  }).then(function(change){return summaryItems(change,version)},function(){return []});
-}
-Promise.all(documents.map(function(d){
-  return fetch(d.path,{cache:'no-cache',credentials:'omit'}).then(function(r){
-    if(!r.ok)throw new Error('Nem elérhető tájékoztató');return r.text();
-  }).then(function(html){return fingerprint(html).then(function(version){
-    return loadSummary(d.summary,version).then(function(items){return {path:d.path,title:d.title,version:version,items:items}});
-  })});
-})).then(show).catch(function(){ /* Hálózati hiba esetén a lábléc hivatkozásai továbbra is elérhetők. */ });
+Promise.all(documents.map(loadDocument)).then(function(results){
+  show(results.filter(Boolean));
+}).catch(function(){});
 })();

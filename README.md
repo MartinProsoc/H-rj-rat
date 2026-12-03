@@ -16,6 +16,7 @@ Oldal a hirjarat.hu-ra. A nyitóoldal a hónap metrótérképe, alatta a megáll
 | `src/szuro.js` | Hozzászólás- és névszűrő (lásd lent) |
 | `public/adatvedelem.html`, `adatok/adatvedelem-valtozas.json` | Adatkezelési tájékoztató, és mi változott benne legutóbb (ebből megy a levél) |
 | `public/feltetelek.html` | Felhasználási feltételek |
+| `public/copyright.html` | Szerzői jogi tájékoztató, engedélykérés és jogfenntartás |
 | `public/leiratkozas.html` (+ `leiratkozas.js`) | Leiratkozás az értesítőről egy kattintással, belépés nélkül |
 | `public/archivum.html` | Az összes közzétett hónap listája, kereséssel a hírek között (a törölt hónapok nem látszanak). |
 | `public/adatok/terkep.json` | Tartalék tartalom, ha a szerver nem válaszol. Most üres, a hónapok a szerkesztőből jönnek. |
@@ -40,7 +41,7 @@ Olvasói funkciók: mobilon a teljes képernyős nagyító 200%-ról indul; a je
 
 A belépett olvasók hibajelzéseket küldhetnek (legfeljebb 1000 karakter, óránként 10). A Moderálás oldalon a szerkesztő látja és megoldottnak jelölheti őket; a napi feladat 90 nap után törli, a fióktörlés azonnal eltávolítja őket. Az adatbázistábla automatikusan létrejön.
 
-A tájékoztatók felugró értesítőjében kézzel megírt összefoglaló jelenik meg. Az adatvédelemhez a `public/adatok/adatvedelem-valtozas.json`, a feltételekhez a `public/adatok/feltetelek-valtozas.json` fájl `valtozasok` listáját szerkeszd. Utána a projekt gyökeréből futtasd: `python scripts/policy-summary.py adatvedelem` vagy `python scripts/policy-summary.py feltetelek`. Ez a jelenlegi dokumentumhoz köti a listát. A dokumentum és a hozzá kötött JSON együtt kerüljön közzétételre. Hiányzó, hibás vagy más szöveghez tartozó összefoglalónál az értesítő továbbra is megjelenik, de csak a teljes dokumentum hivatkozásával. Az összefoglaló módosítása önmagában nem számít új dokumentumváltozatnak. A böngésző a dokumentum teljes szövegét már nem tárolja, a korábbi szövegmásolatot az értesítő bezárásakor eltávolítja.
+A jogi dokumentumok verziózásáról lásd a `docs/adatkezeles-belso.md` dokumentumot. A `revizio` minden törzsszöveg-módosításkor változik; a `verzio` csak érdemi módosításkor. A dokumentumlenyomat kizárólag az összefoglaló integritását ellenőrzi.
 
 A **teljes webes térképszerkesztő** a Fiókom oldalról érhető el (`/szerkeszto.html`, az `ADMIN_EMAILS`-ben szereplő fiókokkal). Itt készül a térkép, a carousel, a rendkívüli sztori és a Reels-videó. A mentés automatikus, a szerkesztői képekkel együtt. Korábbi JSON-mentést a fejlécből tölthetsz be. A **Közzététel → Weboldal** panel gombja teszi láthatóvá a megállókat vagy frissíti az élő térképet. A szerkesztői képek és a félkész megállók a munkapéldányban maradnak.
 
@@ -68,6 +69,8 @@ A fiókokhoz ezeket kell egyszer beállítani a Cloudflare-en, a `hirjarat` Work
 
 Az adatbázist (D1, `hirjarat`) a Cloudflare az első deploykor magától létrehozza. Ha a build mégis D1-hibával áll meg: Storage & Databases → D1 → Create, név `hirjarat`, majd a kapott `database_id`-t írd be a `wrangler.jsonc`-be.
 
+**Hírértesítő.** Az új havi térképek leveleihez a Fiókom oldalon külön jelölőnégyzet és Feliratkozás gomb szükséges. A `newsletter_consent` táblát a Worker automatikusan létrehozza; csak az ebben szereplő aktív hozzájárulások alapján küld a napi feladat. A korábbi `users.notify` érték önmagában nem jogosít küldésre, ezért a meglévő fiókoknak is újra fel kell iratkozniuk. A hozzájárulás időpontját és szövegverzióját rögzítjük; leiratkozáskor vagy fióktörléskor az aktív rekord törlődik. A belépési, inaktivitási és adatkezelési levelek ettől függetlenek.
+
 **Levelek.** A leveleket a Cloudflare küldi (`EMAIL` kötés a `wrangler.jsonc`-ben; Workers Paid csomag és a Compute → Email Service → Email Sending alatt beállított `hirjarat.hu` kell hozzá). Ha az nem megy, a Resend küldi őket. Minden nap 8:00-kor (UTC) indul a napi kör: előbb a jóváhagyott adatvédelmi levél, aztán az inaktív fiókok figyelmeztetése, végül az értesítő a legújabb közzétett hónapról. Naponta legfeljebb 900 levél megy (`MAIL_DAILY_MAX`, a Cloudflare napi 1000-es keretéből 100 marad a belépő linkekre), ebből Resenden legfeljebb 80 (`NOTIFY_DAILY_MAX`). Aki aznap nem fért bele, másnap kapja meg.
 
 Helyi kipróbálás: `npx wrangler dev --var ADMIN_EMAILS:te@pelda.hu`. A levelek ilyenkor nem mennek ki, hanem a `.wrangler/tmp/email/` mappába íródnak, onnan kimásolható a belépő link.
@@ -78,14 +81,14 @@ A `src/szuro.js` figyeli a durva és gyűlöletkeltő szavakat (magyarul és ang
 
 ## Az adatkezelési tájékoztató módosítása
 
-A weboldal a `tajekoztato.js` segítségével az adatkezelési tájékoztató és a felhasználási feltételek `<main>` szövegének változását automatikusan felismeri. Az első látogatáskor bemutatja a dokumentumokat, később csak a megváltozottakat jelzi egy bezárható ablakban. A bezárás a böngésző helyi tárolójában jegyzi meg a látott változatot; ez értesítés, nem jogi hozzájárulás. Másik böngészőben, törölt vagy tiltott helyi tárolóval az ablak újra megjelenhet. A dokumentumok saját oldalain nincs felugró ablak. Újabb tájékoztató a `tajekoztato.js` dokumentumlistájában adható hozzá. Az e-mailes értesítés alábbi folyamata ettől függetlenül működik.
+A `tajekoztato.js` kizárólag a manifestben szereplő érdemi értesítési verziót figyeli, nem a szöveg lenyomatát. Első látogatáskor tájékoztat, később csak új értesítési verzió esetén. A bezárás helyi megjegyzés, nem hozzájárulás. A korábbi szövegek a `/jogi-elozmenyek` oldalon érhetők el.
 
-1. Írd át a `public/adatvedelem.html`-t, és benne a „Hatályos:” dátumot.
-2. A `public/adatok/adatvedelem-valtozas.json`-ban írd át a `verzio`-t (pl. a mai dátumra), a `hatalyos` dátumot, és a `valtozasok` listába írd be röviden, mi változik.
+1. Vizsgáld meg, hogy a fejlesztés változtat-e az adatkezelésen. Ha nem, ne módosítsd a jogi dokumentumot.
+2. Ha szükséges a szövegjavítás, módosítsd a megfelelő HTML-t, majd futtasd a `scripts/policy-summary.py` parancsot a választott kategóriával, új revízióval és rövid indokkal (példák a belső útmutatóban). A JSON-t ne írd át kézzel. A script archiválja a HEAD-ben szereplő előző változatot.
+3. Érdemi változásnál új értesítési verzió jön létre. A Moderálás oldalon az adminisztrátor ellenőrzi a címzetteket, a hatálybalépést és a levél szövegét, majd szükség esetén jóváhagyja a kiküldést. A kisebb javítások nem hoznak létre új levelet vagy felugró értesítést.
+4. A felülvizsgálati állapotot az adminisztrátor a Moderálás oldalon rögzítheti; 90 nap után újabb felülvizsgálat esedékes. Ez nem késleltetheti az érdemi változások időben történő közlését.
 
-3. Élesítés után a Moderálás oldal tetején megjelenik a változás és a címzettek száma. A **Jóváhagyom, mehet a levél** gombbal indítod a kiküldést.
-
-A jóváhagyás utáni reggel 8-kor (UTC) az oldal minden fióknak levelet küld a változásról, a napi keretből (lásd fent), a tájékoztató linkjével. Ha egymás után több változás is jóváhagyás nélkül maradt, egy levélben mennek ki. A „Nem kell levél” gomb levél nélkül lezárja a változást (például elírás javításakor). Akik a változás után regisztráltak, nem kapnak levelet. Ha a változás új adatkezelési célt vagy új adatfeldolgozót hoz, érdemes legalább pár nappal a hatálybalépés előtt kiküldeni.
+A jóváhagyás után a napi, 08:00 UTC-kor futó feladat a keret függvényében küldi az adatkezelési értesítést. Az új adatkezelési célról az érintetteket az új célú adatkezelés megkezdése előtt tájékoztatni kell. Az ütemezés és jóváhagyás nem helyettesíti a megfelelő időzítés emberi ellenőrzését.
 
 ## Teendők
 
