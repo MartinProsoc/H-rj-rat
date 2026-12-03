@@ -7,6 +7,7 @@ import { EDITOR_SCHEMA, editorApi } from './szerkeszto.js';
 import { cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml } from './seo.js';
 import { NEWS_SCHEMA, loadNewsPublication } from './news-publication.js';
 import { INDIVIDUAL_SCHEMA, individualApi, listIndividual, addIndividualToSeo } from './individual-news.js';
+import { INCIDENT_SCHEMA, incidentApi } from './privacy-incidents.js';
 import { ACCESS_SCHEMA, accessUser, accessApi, isBlocked, blockedMessage, canEdit, canModerate } from './account-access.js';
 import { MANUAL_POLICY_SCHEMA, manualMailApi, activeManualMail, manualCounts } from './manual-policy-mail.js';
 
@@ -89,6 +90,7 @@ const SCHEMA = [
   ...EDITOR_SCHEMA,
   ...NEWS_SCHEMA,
   ...INDIVIDUAL_SCHEMA,
+  ...INCIDENT_SCHEMA,
   ...ACCESS_SCHEMA,
   ...MANUAL_POLICY_SCHEMA,
   `CREATE TABLE IF NOT EXISTS settings (
@@ -723,6 +725,10 @@ async function api(req, env, url) {
       catch(e) { console.error('manual privacy test failed',e&&e.message); return 'Most nem sikerült elküldeni a tesztlevelet.'; }
       return null;
     }});
+  }
+
+  if (path === '/api/admin/privacy-incidents' || path.startsWith('/api/admin/privacy-incidents/')) {
+    return incidentApi(req, env, path, {json, err, readJson, admin:isAdmin(env,user)});
   }
 
   if (path === '/api/admin/policy-review' && (method === 'GET' || method === 'POST')) {
