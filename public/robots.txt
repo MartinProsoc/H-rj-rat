@@ -8,3 +8,5 @@ Disallow: /szerkeszto.html
 Disallow: /leiratkozas
 Sitemap: https://hirjarat.hu/sitemap.xml
 Sitemap: https://hirjarat.hu/sitemap-news.xml
+
+Disallow: /biztonsag
