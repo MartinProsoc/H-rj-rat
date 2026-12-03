@@ -4,7 +4,7 @@
 var $=function(id){return document.getElementById(id)},h=HJMap.h,state=null,scale=1,opener=null;
 if(!$('explorer'))return;
 var sheet=$('explorerStory'),head=sheet.querySelector('.explorer-story-head'),handle=$('explorerHandle');
-var drag=null,contentTouch=null,dismissTimer=0,ignoreClick=false,locked=[],pageOverflow='';
+var drag=null,contentTouch=null,dismissTimer=0,ignoreClick=false,locked=[],pageOverflow='',viewportWidth=window.innerWidth;
 function expanded(on){
   if(on&&window.innerWidth>1000)return;
   var was=sheet.classList.contains('sheet-expanded');
@@ -25,32 +25,51 @@ function expanded(on){
 }
 function endDrag(){
   if(dismissTimer){clearTimeout(dismissTimer);dismissTimer=0}
-  var previous=drag;drag=null;contentTouch=null;sheet.classList.remove('sheet-dragging');sheet.style.removeProperty('height');sheet.style.removeProperty('transform');
+  releaseDrag();sheet.classList.remove('sheet-dragging','sheet-settling');sheet.style.removeProperty('height');sheet.style.removeProperty('transform');
+}
+function releaseDrag(){
+  var previous=drag;drag=null;contentTouch=null;
   if(previous&&previous.capture&&previous.capture.hasPointerCapture(previous.id))previous.capture.releasePointerCapture(previous.id);
 }
 function resetSheet(){endDrag();expanded(false)}
 function beginDrag(x,y,id,capture){
-  drag={id:id,x:x,y:y,lastY:y,lastTime:performance.now(),velocity:0,height:sheet.getBoundingClientRect().height,axis:null,capture:capture};
+  drag={id:id,x:x,y:y,lastY:y,lastX:x,lastTime:performance.now(),velocity:0,height:sheet.getBoundingClientRect().height,axis:null,capture:capture};
   if(capture)capture.setPointerCapture(id);
 }
 function moveDrag(x,y){
-  var dy=y-drag.y,dx=x-drag.x,now=performance.now();
+  var dy=y-drag.y,dx=x-drag.x,now=performance.now();drag.lastX=x;
   if(Math.abs(y-drag.lastY)>.5){drag.velocity=(y-drag.lastY)/Math.max(1,now-drag.lastTime);drag.lastY=y;drag.lastTime=now}
-  if(!drag.axis&&Math.max(Math.abs(dy),Math.abs(dx))>8)drag.axis=Math.abs(dy)>Math.abs(dx)?'y':'x';
+  if(!drag.axis&&Math.max(Math.abs(dy),Math.abs(dx))>12)drag.axis=Math.abs(dy)>Math.abs(dx)?'y':'x';
   if(drag.axis!=='y')return;
-  sheet.classList.add('sheet-dragging');sheet.style.height=Math.min(window.innerHeight,drag.height+Math.max(0,-dy))+'px';sheet.style.transform='translateY('+Math.max(0,dy)+'px)';
+  sheet.classList.add('sheet-dragging');
+  // Lefelé húzáskor nem változik a panel magassága; a tartalom nem rendeződik át.
+  var limit=window.visualViewport?window.visualViewport.height:window.innerHeight;
+  sheet.style.height=Math.min(Math.max(limit,drag.height),drag.height+Math.max(0,-dy))+'px';
+  sheet.style.transform='translateY('+Math.max(0,dy)+'px)';
 }
 function finishDrag(y){
-  var dy=y-drag.y,vertical=drag.axis==='y',tap=!drag.axis&&drag.capture===handle,height=drag.height;
+  var dy=y-drag.y,vertical=drag.axis==='y',height=drag.height;
   var flick=performance.now()-drag.lastTime<100&&Math.abs(drag.velocity)>.65;
   var open=vertical&&dy<0&&(Math.abs(dy)>=64||(Math.abs(dy)>=24&&flick&&drag.velocity<0));
   var dismiss=vertical&&dy>0&&(dy>=height*.6||(dy>=24&&flick&&drag.velocity>0));
-  ignoreClick=!!drag.axis||tap;endDrag();
-  if(open)expanded(true);
-  else if(dismiss){
-    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)close();
-    else{sheet.style.height=height+'px';sheet.style.transform='translateY('+(height+1)+'px)';dismissTimer=setTimeout(function(){dismissTimer=0;close()},180)}
-  }else if(tap)expanded(!sheet.classList.contains('sheet-expanded'));
+  var tap=!drag.axis&&drag.capture===handle&&Math.abs(dy)<=5&&Math.abs(drag.lastX-drag.x)<=5;
+  ignoreClick=!!drag.axis||drag.capture===handle;
+  // A fogantyú koppintása egyszer vált méretet; a kompatibilitási click elnyelődik.
+  if(!vertical){endDrag();if(tap)expanded(!sheet.classList.contains('sheet-expanded'));return}
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    endDrag();if(open)expanded(true);else if(dismiss)close();return;
+  }
+  // Az aktuális pozícióból indul a lezárás vagy visszapattanás, köztes reset nélkül.
+  releaseDrag();
+  sheet.classList.remove('sheet-dragging');sheet.classList.add('sheet-settling');
+  sheet.getBoundingClientRect();
+  if(open){
+    expanded(true);sheet.style.height='100dvh';sheet.style.transform='translateY(0)';
+  }else{
+    sheet.style.height=height+'px';
+    sheet.style.transform='translateY('+(dismiss?height+1:0)+'px)';
+  }
+  dismissTimer=setTimeout(function(){dismissTimer=0;if(dismiss)close();else endDrag()},180);
 }
 function restore(){
   if(!state||!state.card)return;
@@ -68,7 +87,7 @@ function highlight(){
 }
 function select(id,focus,update){
   if(!state)return false;
-  if(dismissTimer)endDrag();
+  if(drag||dismissTimer)endDrag();
   var s=state.list.find(function(item){return String(item.id)===String(id)});if(!s)return false;
   restore();state.selected=String(s.id);
   var card=$('m-'+s.id);if(!card)return false;
@@ -87,7 +106,8 @@ function select(id,focus,update){
   $('explorerNext').textContent=guided&&last?'Befejezés':'Következő →';
   highlight();
   if(update){var u=new URL(location.href);u.searchParams.set('ho',state.id);u.hash='m-'+s.id;history.replaceState(history.state,'',u)}
-  if(focus){var title=card.querySelector('h3');title.tabIndex=-1;title.focus({preventScroll:true});$('explorerStoryBody').scrollTop=0}
+  $('explorerStoryBody').scrollTop=0;
+  if(focus){var title=card.querySelector('h3');if(title){title.tabIndex=-1;title.focus({preventScroll:true})}}
   return true;
 }
 function close(returnFocus){
@@ -149,11 +169,11 @@ head.addEventListener('pointerdown',function(e){
   beginDrag(e.clientX,e.clientY,e.pointerId,button||head);
 });
 head.addEventListener('pointermove',function(e){
-  if(!drag||e.pointerId!==drag.id)return;
+  if(!drag||!drag.capture||e.pointerId!==drag.id)return;
   moveDrag(e.clientX,e.clientY);if(drag.axis==='y')e.preventDefault();
 });
 head.addEventListener('pointerup',function(e){
-  if(!drag||e.pointerId!==drag.id)return;
+  if(!drag||!drag.capture||e.pointerId!==drag.id)return;
   finishDrag(e.clientY);
 });
 ['pointercancel','lostpointercapture'].forEach(function(type){head.addEventListener(type,function(e){if(drag&&drag.capture&&e.pointerId===drag.id)endDrag()})});
@@ -168,6 +188,7 @@ storyBody.addEventListener('touchmove',function(e){
   var t=Array.from(e.touches).find(function(t){return t.identifier===contentTouch.id});if(!t)return;
   if(!drag){
     var dy=t.clientY-contentTouch.y,dx=t.clientX-contentTouch.x;
+    if(Math.max(Math.abs(dx),Math.abs(dy))<=12)return;
     if(dy<=0||Math.abs(dx)>Math.abs(dy)||storyBody.scrollTop>1||!e.cancelable){contentTouch=null;return}
     beginDrag(contentTouch.x,contentTouch.y,contentTouch.id,null);drag.lastTime=contentTouch.time;
   }
@@ -195,9 +216,13 @@ $('mapZoomIn').addEventListener('click',function(){zoom(scale+.5)});
 $('mapZoomOut').addEventListener('click',function(){zoom(scale-.5)});
 $('mapZoomReset').addEventListener('click',function(){zoom(1);$('map').scrollTo(0,0)});
 window.addEventListener('hashchange',function(){var hash;try{hash=decodeURIComponent(location.hash.slice(1))}catch(e){return}if(hash.indexOf('m-')===0)select(hash.slice(2),false,false)});
-window.addEventListener('resize',function(){endDrag();if(window.innerWidth>1000)expanded(false);zoom(scale)});
+window.addEventListener('resize',function(){
+  // Android böngészősávjának mozgása csak a magasságot változtatja; ez nem szakíthatja meg az aktív gesztust.
+  if(window.innerWidth===viewportWidth){if(viewportWidth>1000)zoom(scale);return;}
+  viewportWidth=window.innerWidth;endDrag();if(viewportWidth>1000)expanded(false);zoom(scale);
+});
 document.addEventListener('focusin',function(e){
-  if(window.innerWidth<=1000&&!sheet.hidden&&!sheet.contains(e.target)&&!e.target.closest('dialog,.zoom')){
+  if(window.innerWidth<=1000&&!sheet.hidden&&!drag&&!dismissTimer&&!sheet.contains(e.target)&&!e.target.closest('dialog,.zoom,#map,.map-controls')){
     if(sheet.classList.contains('sheet-expanded'))handle.focus({preventScroll:true});else close(false);
   }
 });
