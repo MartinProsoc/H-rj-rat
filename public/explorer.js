@@ -48,16 +48,18 @@ function filter(line){
   if(!state)return;state.line=line;
   var items=visible();
   if(!items.length){close();return}
+  if(window.innerWidth<=1000&&!state.selected)return;
   var s=items.find(function(s){return String(s.id)===state.selected})||items[0];select(s.id,false,false);
 }
 function zoom(value){
   scale=Math.max(1,Math.min(3,value));
   var map=$('map'),svg=map.querySelector('svg[role="group"]');
   if(svg){var vb=svg.viewBox.baseVal,aspect=vb.width/vb.height;
-    var base=window.innerWidth<=1000?map.clientWidth*1.65:Math.min(map.clientWidth,map.clientHeight*aspect);
+    var mobile=window.innerWidth<=1000;
+    var base=mobile?Math.min(map.clientWidth-16,(map.clientHeight-80)*aspect):Math.min(map.clientWidth,map.clientHeight*aspect);
     svg.style.width=(scale*base)+'px';svg.style.height=(scale*base/aspect)+'px';
   }
-  $('mapZoomReset').textContent=Math.round(scale*100)+'%';$('mapZoomOut').disabled=scale===1;$('mapZoomIn').disabled=scale===3;
+  $('mapZoomReset').textContent=window.innerWidth<=1000&&scale===1?'Teljes térkép':Math.round(scale*100)+'%';$('mapZoomOut').disabled=scale===1;$('mapZoomIn').disabled=scale===3;
 }
 function setup(id,ed,list,info){
   state={id:id,list:list,info:info,line:null,selected:null};
