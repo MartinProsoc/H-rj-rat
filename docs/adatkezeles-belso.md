@@ -1,0 +1,44 @@
+# Belső adatkezelési dokumentáció és változáskezelés
+
+Felülvizsgálati alapállapot: 2026. december 3. Ez fejlesztői és üzemeltetési útmutató, nem a nyilvános GDPR-tájékoztató helyettesítője. Nem tartalmazhat jelszavakat, API-kulcsokat, olvasói adatokat vagy mentéseket; a repository hozzáférési szintje szerint látható.
+
+## Döntés minden fejlesztés előtt
+
+- Nincs adatkezelési hatás (dizájn, SEO, működést nem érintő hibajavítás): a jogi dokumentumhoz nem nyúlunk.
+- Helyesírási: kizárólag nyelvi/formai javítás, jogok és kötelezettségek változatlanok.
+- Pontosítás: a meglévő adatkezelés pontosabb ismertetése, érdemi változás nélkül. Ha a pontosítás az érintett döntését vagy joggyakorlását érdemben befolyásolja, érdeminek kell tekinteni.
+- Érdemi: új cél, adatfajta, jogalap, címzett, adattovábbítás, megőrzési idő vagy jelentős jog-/hozzáférés-változás. A nyilvános dokumentumot időben aktualizálni kell; új cél esetén az új célú adatkezelés előtt kell tájékoztatni. A kategóriát ember ellenőrzi, nem szöveghasonlósági algoritmus.
+
+## Technikai nyilvántartás
+
+| Terület | Megvalósítás / megőrzés | Ellenőrzés |
+|---|---|---|
+| Fiók és hitelesítés | D1 users, sessions, login_tokens; hj_session 90 nap, hj_state 10 perc; link 15 perc; inaktivitás 365 nap és előzetes figyelmeztetés | src/index.js |
+| Közösségi funkciók | comments, reports, favorites, news_reports; hibajelzések 90 nap; fióktörléskor kapcsolódó adatok törlése | src/index.js |
+| Hozzáférés | account_access, account_access_log; naplók legfeljebb 90 nap és fióktörléskor törlődnek | src/account-access.js |
+| Hírértesítő | newsletter_consent: időpont és szövegverzió; aktív rekord törlése leiratkozáskor; notified és leiratkozási azonosító | src/index.js |
+| Tájékoztatási levelek | policy_notified, manual_policy_sent; admin-jóváhagyás, napi küldési keret | src/index.js, src/manual-policy-mail.js |
+| Helyi böngészőtárolás | látott megállók, visszatérési cím, értesítési verzió; szerkesztőnél munkapéldány/beállítások | public/olvaso.js, public/tajekoztato.js, public/szerkeszto.js |
+| Szolgáltatók | Cloudflare, Resend, Google; a tényleges beállításokat, DPA-kat, adattovábbítást, naplózást és mentési megőrzést rendszeresen ellenőrizni kell | Cloudflare és szolgáltatói adminfelületek; nem igazolt éles beállítások |
+
+A nyilvános tájékoztatóban marad az érintettek számára szükséges összes információ: cél, adatkategóriák, jogalap, megőrzés, címzettek, továbbítás, jogok, kapcsolat. A technikai mezőnevek, implementációs változások és belső hibakeresés részletei itt követhetők. Az adminisztrátori felülvizsgálat során az éles konfigurációt is ellenőrizni kell.
+
+## Verziózás
+
+A két manifestben a `revizio` minden törzsszöveg-változásnál új; a `verzio` csak érdemi változáskor új. A `kategoria` és a `megjegyzes` az aktuális revízióhoz, a `hatalyos` és `valtozasok` a legutóbbi érdemi értesítéshez tartozik. A lenyomat ellenőrzi, hogy az összefoglaló a jelenlegi törzsszöveghez tartozik, nem indít értesítést.
+
+A dokumentum HTML-jének módosítása után, tiszta (a korábbi verziót tartalmazó) HEAD-ről:
+
+```sh
+python scripts/policy-summary.py adatvedelem --category helyesirasi --revision 2026-12-03.2 --note "Elírás javítása"
+python scripts/policy-summary.py adatvedelem --category pontositas --revision 2026-12-03.3 --note "A meglévő folyamat pontosítása"
+python scripts/policy-summary.py adatvedelem --category erdemi --revision 2026-12-03.4 --effective "A közzétételtől" --item "Az érintettek számára lényeges változás" --note "Új adatkezelési folyamat"
+```
+
+A példák egymást követő, külön revíziókra vonatkoznak; minden esetben a tényleges dátumot, egyedi revíziót és valós indokot kell megadni. A script archiválja a HEAD korábbi dokumentumát, frissíti az archívum jegyzékét és a manifestet. Ezeket a HTML-lel együtt kell commitolni. A felhasználási feltételekhez a név `feltetelek`. A szerzői jogi tájékoztatóhoz jelenleg külön Git-verzióelőzmény tartozik, a két értesítési csatorna nem figyeli.
+
+## Adminisztrátori ellenőrzés
+
+A Moderálás oldalon 90 naponta esedékes felülvizsgálat jelzése és elvégzettként rögzítése érhető el. Ellenőrizni kell a fenti adatkezelések tényleges működését, megőrzést, szolgáltatókat, hozzáférést, hozzájárulásokat, biztonsági mentéseket és érintetti kérelmeket. Ez a rögzítés nem vált ki értesítést. Az érdemi változást nem lehet a következő időszakos ellenőrzésig halasztani.
+
+A felugró ablak az érdemi verziót jegyzi meg, nem jogi hozzájárulást. Az adatvédelmi levél külön admin-jóváhagyással indul; a kézi adatkezelési körlevél továbbra is használható. Ha a napi küldési ciklus vagy a keret miatt nem biztosítható az időben történő tájékoztatás, a változás hatálybalépését vagy más megfelelő értesítési módot külön kell megszervezni.
