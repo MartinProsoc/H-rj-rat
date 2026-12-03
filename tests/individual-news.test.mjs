@@ -240,3 +240,37 @@ test('editorial quote marks and separated photo attribution',()=>{
  }
  assert.equal(n.blocks[1].text,'„Régi idézet”');
 });
+
+test('Instagram export is private, published-only and uses live content instead of the draft',async()=>{
+ const {articleInstagramResponse}=await import('../src/article-preview.js');
+ const {canEdit}=await import('../src/account-access.js');
+ const id='12345678-1234-1234-1234-123456789012';
+ const live=cleanNews({...sample,name:'Élő cím',imageCredit:'Fotós',imageRights:{license:'own',confirmed:true}});
+ const draft=cleanNews({...sample,name:'Titkos piszkozat',image:''});
+ let rows=[{id,month:'2026-12',draft:JSON.stringify(draft),live:JSON.stringify(live),published_at:1000,modified_at:2000}];
+ let reads=0;
+ const env={DB:{prepare:()=>({all:async()=>{reads++;return {results:rows.filter(r=>r.live!==null)}}})}};
+ const loadPublic=async()=>({maps:{editions:{}},publication:new Map()});
+ const options={origin:'https://hirjarat.hu',loadPublic};
+ for(const user of [null,{role:'reader'},{role:'moderator'},{role:'editor',blocked_until:-1}]){
+  const res=await articleInstagramResponse(env,id,{...options,allowed:canEdit(user)});
+  assert.equal(res.status,403);
+  assert.match(res.headers.get('cache-control'),/private, no-store/);
+ }
+ assert.equal(reads,0);
+ for(const [user,admin] of [[{role:'editor'},false],[{role:'editor_moderator'},false],[{role:'reader'},true]]){
+  const res=await articleInstagramResponse(env,id,{...options,allowed:canEdit(user,admin)});
+  assert.equal(res.status,200);
+  assert.match(res.headers.get('cache-control'),/private, no-store/);
+  assert.match(res.headers.get('x-robots-tag'),/noindex/);
+  assert.equal(res.headers.get('vary'),'Cookie');
+  const html=await res.text();
+  assert.ok(html.includes('hj-instagram-open'));
+  assert.ok(html.includes('/cikk-instagram.js'));
+  assert.ok(html.includes('Élő cím'));
+  assert.ok(!html.includes('Titkos piszkozat'));
+ }
+ rows[0].live=null;
+ const unpublished=await articleInstagramResponse(env,id,{...options,allowed:true});
+ assert.equal(unpublished.status,404);
+});
