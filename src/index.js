@@ -7,6 +7,7 @@ import { EDITOR_SCHEMA, editorApi } from './szerkeszto.js';
 import { cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml } from './seo.js';
 import { NEWS_SCHEMA, loadNewsPublication } from './news-publication.js';
 import { INDIVIDUAL_SCHEMA, individualApi, listIndividual, addIndividualToSeo } from './individual-news.js';
+import { INCIDENT_SCHEMA, incidentApi } from './privacy-incidents.js';
 import { ACCESS_SCHEMA, accessUser, accessApi, isBlocked, blockedMessage, canEdit, canModerate } from './account-access.js';
 import { MANUAL_POLICY_SCHEMA, manualMailApi, activeManualMail, manualCounts } from './manual-policy-mail.js';
 
@@ -89,6 +90,7 @@ const SCHEMA = [
   ...EDITOR_SCHEMA,
   ...NEWS_SCHEMA,
   ...INDIVIDUAL_SCHEMA,
+  ...INCIDENT_SCHEMA,
   ...ACCESS_SCHEMA,
   ...MANUAL_POLICY_SCHEMA,
   `CREATE TABLE IF NOT EXISTS settings (
@@ -725,6 +727,10 @@ async function api(req, env, url) {
     }});
   }
 
+  if (path === '/api/admin/privacy-incidents' || path.startsWith('/api/admin/privacy-incidents/')) {
+    return incidentApi(req, env, path, {json, err, readJson, admin:isAdmin(env,user)});
+  }
+
   if (path === '/api/admin/policy-review' && (method === 'GET' || method === 'POST')) {
     if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
     if (method === 'POST') {
@@ -1184,7 +1190,7 @@ export default {
       try { return await api(req, env, url); }
       catch (e) { console.error(e && e.stack || e); return err(500, 'Valami hiba történt. Próbáld újra.'); }
     }
-    if (['/szerkeszto', '/szerkeszto.html', '/kiadas', '/kiadas.html', '/moderacio', '/moderacio.html'].includes(url.pathname)) {
+    if (['/szerkeszto', '/szerkeszto.html', '/kiadas', '/kiadas.html', '/moderacio', '/moderacio.html', '/megfeleles', '/megfeleles.html'].includes(url.pathname)) {
       if (!env.DB) return new Response('A szerkesztő adatbázisa még nincs beállítva.', {
         status: 503,
         headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },

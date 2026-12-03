@@ -101,3 +101,11 @@ A jóváhagyás után a napi, 08:00 UTC-kor futó feladat a keret függvényébe
 - [x] Google belépés: OAuth kliens, `GOOGLE_CLIENT_ID` és `GOOGLE_CLIENT_SECRET` secret.
 - [x] `ADMIN_EMAILS` secret a szerkesztő e-mail-címével.
 - [ ] Apple-belépés (később; évi 99 dolláros Apple fejlesztői fiók kell hozzá).
+
+## Szerkesztőségi megfelelés
+
+A `/megfeleles.html` oldal a hírszerkesztőből és a moderációs központból elérhető. A szerkesztői jogosultságú fiókok az önálló hírek mentett munkapéldányainak és élő változatainak képjogait ellenőrizhetik, igazolásokat tölthetnek fel (PDF, EML, PNG, JPEG, legfeljebb 1 MB) és tölthetnek le. A fájlok nem nyilvánosak; a mentett hivatkozással rendelkező fájl nem törölhető. A jogi bizonyíték szükségességét törlés előtt ellenőrizni kell.
+
+Az incidensnyilvántartást csak adminisztrátor érheti el. Incidens rögzítése, módosítása, története, JSON-exportja és a 72 órás viszonyítási időpont elérhető; külső bejelentést nem küld automatikusan. Éles adatmegőrzés és a kézi törlési eljárás: `docs/adatkezeles-belso.md`. A GDPR 30. cikk szerinti nyilvántartás előkészített változata: `docs/adatkezelesi-nyilvantartas.md`. A nyilvános szerkesztőségi alapelvek: `/szerkesztosegi-alapelvek`.
+
+Célzott regressziós teszt: `node --test tests/compliance.test.mjs`. Az éles D1 és a hozzáférések deploy után ellenőrizendők.

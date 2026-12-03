@@ -3,6 +3,7 @@ Allow: /api/terkep$
 Disallow: /api/
 Disallow: /fiok.html
 Disallow: /moderacio.html
+Disallow: /megfeleles
 Disallow: /szerkeszto.html
 Disallow: /leiratkozas
 Sitemap: https://hirjarat.hu/sitemap.xml
