@@ -1,4 +1,4 @@
-// Függőség nélküli böngészős ellenőrzés: node tests/olvasas.test.cjs
+// Függőség nélküli böngészős Explorer-ellenőrzés: node tests/explorer.test.cjs
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -9,6 +9,7 @@ const publicDir=path.resolve(__dirname,'../public');
 const output=path.resolve(__dirname,'../../output/explorer-check');
 fs.mkdirSync(output,{recursive:true});
 let mode='normal';
+let signedIn=false;const favoriteRequests=[];
 const station=(id,date,x,y)=>({id,name:'Hír '+id,date,summary:'Rövid összefoglaló ékezetekkel: ő, ű. Ez a hír a havi térképen is megtalálható.',source:'Tesztforrás https://example.com/hir',x,y});
 function editions(){
  if(process.env.HJ_MAP_DATA)return JSON.parse(fs.readFileSync(process.env.HJ_MAP_DATA,'utf8'));
@@ -21,8 +22,11 @@ function editions(){
 const csp=fs.readFileSync(path.join(publicDir,'_headers'),'utf8').match(/Content-Security-Policy: (.+)/)[1].trim();
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');let data;
+ if(url.pathname==='/api/favorites'&&['POST','DELETE'].includes(req.method)){
+   let body='';req.on('data',chunk=>{body+=chunk});req.on('end',()=>{favoriteRequests.push({method:req.method,body:JSON.parse(body)});res.setHeader('Content-Type','application/json');res.end('{}')});return;
+ }
  if(url.pathname==='/api/terkep')data=editions();
- else if(url.pathname==='/api/me')data={user:null};
+ else if(url.pathname==='/api/me')data={user:signedIn?{id:'reader',name:'Tesztolvasó'}:null};
  else if(url.pathname==='/api/comments')data={comments:[]};
  else if(url.pathname==='/api/favorites')data={favorites:[]};
  if(data){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data));return}
@@ -58,6 +62,7 @@ let base;
  const data=editions(),editionId=Object.keys(data.editions).sort().reverse()[0],ed=data.editions[editionId];
  const ids=ed.stations.filter(s=>!s.draft&&s.name.trim()).map(s=>String(s.id));
  const second=ids[1]||ids[0];
+ const transfer=ids.find(id=>ed.lines.filter(l=>l.stops.includes(id)).length>1)||second;
  const selectLink=id=>'#map a[href="#m-'+id+'"]';
  assert.equal(await evaluate('!!document.querySelector("#explorerStoryBody .social")'),true,'A saját social panel is a kiválasztott kártyával mozog');
  await evaluate(`window.originalCard=document.getElementById(${JSON.stringify('m-'+second)});window.originalPaths=[...document.querySelectorAll('#map path')].map(p=>p.getAttribute('d'));window.beforeScroll=scrollY`);
@@ -93,9 +98,20 @@ let base;
  await evaluate("document.querySelector('#newsReportDialog').close()");
  for(const theme of ['light','dark']){
    await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:theme},{name:'prefers-reduced-motion',value:'reduce'}]});
-   for(const width of [1440,768,412,390,360,320]){
+   for(const width of [1648,1440,1280,1024,768,412,390,360,320]){
      await cdp('Emulation.setDeviceMetricsOverride',{width,height:width>760?1000:844,deviceScaleFactor:1,mobile:width<761});await load();await evaluate('document.fonts.ready');
      assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'Nincs túlcsordulás: '+theme+' '+width);
+     if(width>1000){
+       await click(selectLink(transfer));
+       // A history.replaceState nem frissíti a :target állapotot; natív anchor-váltással is vizsgáljuk a már megnyitott kártyát.
+       for(const hash of ['layout-check','m-'+transfer])await evaluate(`new Promise(resolve=>{window.addEventListener('hashchange',e=>{e.stopImmediatePropagation();resolve()},{capture:true,once:true});location.hash=${JSON.stringify(hash)}})`);
+       assert.equal(await evaluate("getComputedStyle(document.querySelector('#explorerStoryBody')).overflowY"),'visible','Asztali nézetben nincs belső görgetősáv a hírpanelben');
+       assert.equal(await evaluate("(()=>{const map=document.querySelector('#map');return map.scrollWidth<=map.clientWidth+1&&map.scrollHeight<=map.clientHeight+1})()"),true,'100%-on az asztali térkép sem kap belső görgetősávot');
+       assert.equal(await evaluate("getComputedStyle(document.querySelector('#explorerStoryBody .card')).outlineStyle"),'none','A megosztott hír anchorja nem rajzol keretet a panel köré');
+       assert.equal(await evaluate("document.querySelector('#explorerStoryBody .card').matches(':target')"),true,'Valódi anchoros kiválasztásnál is ellenőrizzük a keretet');
+       assert.ok(await evaluate("document.querySelector('#explorerStoryBody .reader-actions .share-card-btn') && document.querySelector('#explorerStoryBody .reader-actions .savebtn')"),'A megosztás és mentés ugyanabban az eszközsorban van');
+       await evaluate("document.querySelector('.explorer-layout').scrollIntoView({block:'start'});document.activeElement.blur()");await screenshot(theme+'-'+width+'-selected.png');
+     }
      if(width<=1000){
        assert.equal(await evaluate("document.querySelector('#explorerStory').hidden"),true,'Mobilon csak választásra nyílik panel');
        assert.equal(await evaluate("getComputedStyle(document.querySelector('#legend')).display"),'none','Mobilon a nagy témagombok helyett kompakt választó látható');
@@ -121,19 +137,34 @@ let base;
        assert.equal(await evaluate("document.querySelector('#explorerStoryBody .card').id"),touch.id,'Valódi érintéses esemény nyitja a megfelelő hírt');
        assert.equal(await evaluate("getComputedStyle(document.querySelector('#explorerStory')).position"),'fixed');
        assert.ok(await evaluate("document.querySelector('#explorerStory').getBoundingClientRect().height<=innerHeight*.54"));
+       assert.equal(await evaluate("document.querySelector('#explorerStoryBody').scrollWidth<=document.querySelector('#explorerStoryBody').clientWidth+1"),true,'A mobilos hírpanelen belül sincs vízszintes görgetés');
      }
      if(width>1000)await evaluate('scrollTo(0,0)');await screenshot(theme+'-'+width+'.png');
      await click('#explorerClose');
      assert.equal(await evaluate("document.querySelectorAll('#cards > .card').length"),ids.length,'Bezárás után minden kártya visszakerül');
+     if(width>1000){await click(selectLink(transfer));assert.equal(await evaluate("(()=>{const map=document.querySelector('#map');return map.scrollWidth<=map.clientWidth+1&&map.scrollHeight<=map.clientHeight+1})()"),true,'Újranyitáskor is illeszkedik az asztali térkép');await click('#explorerClose')}
      if(width<=1000){await click(selectLink(second));await evaluate("document.querySelector('#navAccount').focus()");assert.equal(await evaluate("document.querySelector('#explorerStory').hidden && document.activeElement.id==='navAccount'"),true,'A háttérre lépő fókuszt nem takarja és nem lopja el a mobilpanel')}
    }
  }
- await load('/?ho='+editionId+'#m-'+second);
+ if(!process.env.HJ_MAP_DATA){
+   mode='long';await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});await load();await click(selectLink('elso'));
+   assert.ok(await evaluate("document.querySelector('#explorerStoryBody').clientHeight>innerHeight"),'A hosszú hír teljes magassága elérhető az oldalon');
+   assert.equal(await evaluate("getComputedStyle(document.querySelector('#explorerStoryBody')).overflowY"),'visible','Hosszú cikk esetén sem lesz asztali belső görgető');
+   assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'Hosszú cím és URL esetén sincs oldalirányú túlcsordulás');
+   mode='normal';
+ }
+ signedIn=true;await load();await click(selectLink(second));
+ await click('#explorerStoryBody .savebtn');await until("document.querySelector('#explorerStoryBody .savebtn').getAttribute('aria-pressed')==='true'");await delay(60);
+ assert.deepEqual(favoriteRequests[0],{method:'POST',body:{edition:editionId,station:second}},'A rendezett eszközsor az eredeti mentési kérést küldi');
+ await click('#explorerStoryBody .savebtn');await until("document.querySelector('#explorerStoryBody .savebtn').getAttribute('aria-pressed')==='false'");await delay(60);
+ assert.deepEqual(favoriteRequests[1],{method:'DELETE',body:{edition:editionId,station:second}},'A mentés visszavonása is működik');
+ assert.ok(await evaluate("document.querySelector('#explorerStoryBody .comments .cform textarea')"),'Belépett olvasónak a saját hozzászólási űrlapja megmarad');
+ await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await load('/?ho='+editionId+'#m-'+second);
  assert.equal(await evaluate("document.querySelector('#explorerStoryBody .card').id"),'m-'+second,'A közvetlen hírhivatkozás mobilon is panelt nyit');
  assert.equal(await evaluate("document.querySelector('#explorerStoryBody a.more').getAttribute('href')"),'/hirek/'+editionId+'/'+second,'A SEO cikkhivatkozás megmarad');
  await click('#hj-view-switch button:nth-child(2)');
  assert.equal(await evaluate("getComputedStyle(document.querySelector('#explorer')).display"),'none','Egyedi hírnézetben nincs térkép vagy alsó panel');
  assert.deepEqual(errors,[],'Nincs JavaScript-kivétel');
- console.log('PASS: Explorer kiválasztás, élő social/hibajelzés, teljes útvonalak és átszállások, szűrés, billentyűzet, nagyítás, HJJourney, anchor/SEO link, kompakt mobilválasztók, vágásmentes kezdőtérkép, nézetváltás, 1440/768/412/390/360/320px világos/sötét.');
+ console.log('PASS: Explorer kiválasztás, rendezett eszközsor, belépett olvasó mentése/visszavonása, social/hibajelzés, teljes útvonalak, szűrés, billentyűzet, nagyítás, HJJourney, anchor/SEO link, belső görgetősáv és panelkeret nélküli asztali olvasás, kompakt mobilválasztók, 1648/1440/1280/1024/768/412/390/360/320px világos/sötét.');
  console.log('Képek: '+output+(process.env.HJ_MAP_DATA?' (valódi nyilvános adatok)':' (izolált tesztadatok)'));
 })().catch(async e=>{console.error(e);if(ws)console.error(await evaluate("({url:location.href,story:document.querySelector('#explorerStory')?.outerHTML})"));process.exitCode=1}).finally(async()=>{if(ws){try{await cdp('Browser.close')}catch{}ws.close()}if(chrome)chrome.kill();server.close()});
