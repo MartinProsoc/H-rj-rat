@@ -34,9 +34,9 @@ function loadProofs(){
 function loadImages(){loadProofs(); $('imageState').textContent='Betöltés…';HJ.api('/api/admin/individual-news/rights').then(d=>{images=d.images;renderImages()},e=>{$('imageState').textContent=e.message});}
 $('imageReload').onclick=loadImages;$('imageFilter').onchange=renderImages;$('imageSearch').oninput=renderImages;
 const form=$('incidentForm');
-const keys=['title','facts','affected','effects','measures','risk','authority','authorityNote','people','peopleNote'];
+const keys=['title','facts','affected','effects','measures','risk','authority','authorityNote','people','peopleNote','personCount','recordCount','contact','delayReason'];
 function local(ms){const d=new Date(ms);return new Date(ms-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
-function open(i){editing=i;form.reset();for(const k of keys)if(i)form.elements[k].value=i[k]||'';form.elements.aware.value=local(i?.aware||Date.now());form.elements.closed.checked=!!i?.closed;form.hidden=false;$('incidentTitle').textContent=i?'Incidens módosítása':'Új incidens';form.scrollIntoView({block:'start'});}
+function open(i){editing=i;form.reset();for(const k of keys)if(i)form.elements[k].value=i[k]||'';form.elements.aware.value=local(i?.aware||Date.now());form.elements.closed.checked=!!i?.closed;form.elements.partial.checked=!!i?.partial;form.hidden=false;$('incidentTitle').textContent=i?'Incidens módosítása':'Új incidens';form.scrollIntoView({block:'start'});}
 $('incidentNew').onclick=()=>open(null);$('incidentCancel').onclick=()=>{form.hidden=true;editing=null};
 const riskNames={unknown:'Vizsgálat alatt',none:'Valószínűsíthetően nincs kockázat',risk:'Kockázat',high:'Magas kockázat'};
 function renderIncidents(){
@@ -48,13 +48,14 @@ function renderIncidents(){
   li.append(el('p',i.facts));
   const edit=el('button','Megnyitás / módosítás');edit.type='button';edit.className='btn ghost';edit.onclick=()=>open(i);
   const hist=el('button','Módosítási előzmények');hist.type='button';hist.className='btn ghost';hist.onclick=()=>history(i);
-  li.append(edit,hist);$('incidentList').append(li);
+  const report=el('a','NAIH-bejelentés tervezete (.txt)');report.className='btn ghost';report.href=root+'/'+encodeURIComponent(i.id)+'/report';report.onclick=e=>{if(!confirm('A tervezet bizalmas, és csak a legutóbb mentett adatokat tartalmazza. A letöltés nem minősül hivatalos bejelentésnek. Folytatod?'))e.preventDefault()};
+  li.append(edit,hist,report);$('incidentList').append(li);
  }
 }
 function loadIncidents(){HJ.api(root).then(d=>{incidents=d.incidents;renderIncidents()},e=>{$('incidentState').textContent=e.message})}
 $('incidentReload').onclick=loadIncidents;
 function history(i){HJ.api(root+'/'+i.id+'/history').then(d=>{const box=$('incidentHistory');box.hidden=false;box.replaceChildren(el('h3','Előzmények: '+i.title));for(const r of d.history){const details=el('details');details.append(el('summary',date(r.recordedAt)),el('pre',JSON.stringify(r,null,2)));box.append(details)}box.scrollIntoView()},e=>{$('incidentState').textContent=e.message})}
-form.onsubmit=async ev=>{ev.preventDefault();const data={};for(const k of keys)data[k]=form.elements[k].value;data.aware=editing&&form.elements.aware.value===local(editing.aware)?editing.aware:+new Date(form.elements.aware.value);data.closed=form.elements.closed.checked;const b=form.querySelector('button[type=submit]');b.disabled=true;try{await HJ.api(root+(editing?'/'+editing.id:''),{method:editing?'PUT':'POST',body:{data,revision:editing?.revision}});form.hidden=true;editing=null;loadIncidents()}catch(e){$('incidentState').textContent=e.message;alert(e.message)}finally{b.disabled=false}};
+form.onsubmit=async ev=>{ev.preventDefault();const data={};for(const k of keys)data[k]=form.elements[k].value;data.aware=editing&&form.elements.aware.value===local(editing.aware)?editing.aware:+new Date(form.elements.aware.value);data.closed=form.elements.closed.checked;data.partial=form.elements.partial.checked;const b=form.querySelector('button[type=submit]');b.disabled=true;try{await HJ.api(root+(editing?'/'+editing.id:''),{method:editing?'PUT':'POST',body:{data,revision:editing?.revision}});form.hidden=true;editing=null;loadIncidents()}catch(e){$('incidentState').textContent=e.message;alert(e.message)}finally{b.disabled=false}};
 $('incidentExport').onclick=async()=>{if(!confirm('A letöltés belső adatokat tartalmazhat. Védett helyen tárold.'))return;try{const d=await HJ.api(root);const records=await Promise.all(d.incidents.map(async i=>({...i,history:(await HJ.api(root+'/'+i.id+'/history')).history})));const url=URL.createObjectURL(new Blob([JSON.stringify({exportedAt:new Date().toISOString(),incidents:records},null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download='hirjarat-incidensek.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){$('incidentState').textContent=e.message}};
 HJ.me().then(u=>{if(!u||(!u.canEdit&&!u.admin)){$('accessState').textContent='Ehhez munkatársi jogosultság szükséges.';return}$('accessState').textContent='Belső munkatársi felület.';if(u.canEdit||u.admin){$('imageSection').hidden=false;loadImages()}if(u.admin){$('incidentSection').hidden=false;loadIncidents()}});
 })();
