@@ -17,8 +17,8 @@ function limit(ctx,lines,width,max){
  const result=lines.slice(0,max),last=Array.from(result[max-1]);while(last.length&&ctx.measureText(last.join('')+'…').width>width)last.pop();result[max-1]=last.join('')+'…';return result;
 }
 const font=(weight,size,display=false)=>weight+' '+size+'px '+(display?'"Barlow Condensed","Arial Narrow",sans-serif':'Barlow,Arial,sans-serif');
-function fitted(ctx,value,width,max,start,min,display=true){
- for(let size=start;size>=min;size-=2){ctx.font=font(800,size,display);const lines=wrap(ctx,value,width);if(lines.length<=max)return {size,lines}}
+function fitted(ctx,value,width,max,start,min,display=true,maxHeight=Infinity){
+ for(let size=start;size>=min;size-=2){ctx.font=font(800,size,display);const lines=wrap(ctx,value,width);if(lines.length<=max&&lines.length*Math.ceil(size*1.07)<=maxHeight)return {size,lines}}
  ctx.font=font(800,min,display);return {size:min,lines:limit(ctx,wrap(ctx,value,width),width,max)};
 }
 function print(ctx,lines,x,y,step){for(const line of lines){ctx.fillText(line,x,y);y+=step}return y}
@@ -44,11 +44,11 @@ function render(canvas,data,photo){
    titleY=813;
  }else{
    // Graphic transit motif, not a purported map of the event.
-   ctx.strokeStyle='#005CA5';ctx.lineWidth=14;ctx.beginPath();ctx.moveTo(X,240);ctx.lineTo(760,240);ctx.lineTo(890,370);ctx.lineTo(1008,370);ctx.stroke();
+   ctx.strokeStyle='#005CA5';ctx.lineWidth=14;ctx.beginPath();ctx.moveTo(X,240);ctx.lineTo(760,240);ctx.lineTo(815,295);ctx.lineTo(1008,295);ctx.stroke();
    ctx.fillStyle='#F4F1EA';ctx.beginPath();ctx.arc(760,240,19,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#16181D';ctx.lineWidth=6;ctx.stroke();
    titleY=330;
  }
- const heading=fitted(ctx,data.title,TW,photo?5:6,photo?66:92,photo?42:50);
+ const heading=fitted(ctx,data.title,TW,photo?5:6,photo?66:92,photo?42:50,true,photo?280:600);
  ctx.font=font(800,heading.size,true);ctx.fillStyle='#16181D';
  const end=print(ctx,heading.lines,X,titleY,Math.ceil(heading.size*1.07));
  if(!photo){
