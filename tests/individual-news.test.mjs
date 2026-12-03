@@ -138,3 +138,56 @@ test('explicit public author and Instagram export are escaped; legacy author rem
  assert.ok(makeHtml(cleanNews({...sample,imageRights:{license:'ccby'}})).includes('data-photo=""'));
  assert.equal(cleanNews({...sample,author:'a'.repeat(120)}).author.length,100);
 });
+
+test('reader preview requires permission, renders the saved draft and never changes the public version',async()=>{
+ const {articlePreviewResponse}=await import('../src/article-preview.js');
+ const id='12345678-1234-1234-1234-123456789012',b='b'.repeat(64),c='c'.repeat(64);
+ const live=cleanNews({...sample,name:'Élő cím',image:''});
+ const draft=cleanNews({...sample,name:'Piszkozat <cím>',author:'Teszt Szerző',imageCredit:'Fotós',imageRights:{license:'own',proof:'INTERNAL EVIDENCE',confirmed:true},blocks:[{type:'text',text:'[Még ellenőrizendő]'}, {type:'heading',text:'Alcím'}, {type:'image',image:b}, {type:'gallery',images:[{image:c}]}]});
+ const row={id,month:'2026-12',draft:JSON.stringify(draft),live:JSON.stringify(live),published_at:1000,modified_at:2000,revision:'r'};
+ const sql=new DatabaseSync(':memory:');
+ for(const q of INDIVIDUAL_SCHEMA)sql.exec(q);
+ sql.prepare('INSERT INTO individual_news VALUES (?,?,?,?,?,?,?)').run(row.id,row.month,row.draft,row.live,row.published_at,row.modified_at,row.revision);
+ class Statement{
+  constructor(s,args=[]){this.s=s;this.args=args}
+  bind(...args){return new Statement(this.s,args)}
+  async first(){return sql.prepare(this.s).get(...this.args)||null}
+  async all(){return {results:sql.prepare(this.s).all(...this.args)}}
+ }
+ const env={DB:{prepare:s=>new Statement(s)}},maps={editions:{}},publication=new Map();
+ const options={allowed:true,origin:'https://hirjarat.hu',loadPublic:async()=>({maps,publication})};
+ const denied=await articlePreviewResponse({},id,{...options,allowed:false,loadPublic:()=>{throw Error('must not load')}});
+ assert.equal(denied.status,403);
+ assert.match(denied.headers.get('cache-control'),/no-store/);
+ const missing=await articlePreviewResponse(env,'00000000-0000-0000-0000-000000000000',options);
+ assert.equal(missing.status,404);
+ const res=await articlePreviewResponse(env,id,options);
+ assert.equal(res.status,200);
+ assert.match(res.headers.get('x-robots-tag'),/noindex/);
+ assert.equal(res.headers.get('referrer-policy'),'no-referrer');
+ assert.match(res.headers.get('cache-control'),/private, no-store/);
+ const html=await res.text();
+ assert.ok(html.includes('Piszkozat &lt;cím&gt;'));
+ assert.ok(html.includes('Teszt Szerző'));
+ assert.ok(html.includes('[Még ellenőrizendő]'));
+ assert.ok(html.includes('Olvasói szemmel'));
+ assert.ok(html.includes('hj-gallery-track'));
+ for(const img of [sample.image,b,c])assert.ok(html.includes('/api/admin/editor/images/'+img));
+ assert.ok(!html.includes('/api/news-image/'));
+ assert.ok(!html.includes('INTERNAL EVIDENCE'));
+ assert.ok(!html.includes('application/ld+json'));
+ assert.ok(!html.includes('og:title'));
+ assert.ok(!html.includes('/cikk-instagram.js'));
+ assert.ok(html.includes('id="hj-instagram-open" disabled'));
+ assert.ok(!html.includes('Élő cím'));
+ assert.equal(sql.prepare('SELECT live FROM individual_news WHERE id=?').get(id).live,row.live);
+ assert.equal(publication.size,0);
+ assert.deepEqual(maps,{editions:{}});
+ sql.prepare('UPDATE individual_news SET live=NULL,published_at=NULL,draft=? WHERE id=?').run(JSON.stringify(cleanNews({...sample,name:'Üres piszkozat',summary:'',image:''})),id);
+ const unpublished=await articlePreviewResponse(env,id,options);
+ assert.equal(unpublished.status,200);
+ const unpublishedHtml=await unpublished.text();
+ assert.ok(unpublishedHtml.includes('Üres piszkozat'));
+ assert.ok(!unpublishedHtml.includes('Közzétéve:'));
+ sql.close();
+});
