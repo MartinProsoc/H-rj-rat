@@ -15,10 +15,23 @@ function renderImages(){
   li.append(el('h3',i.title),el('p',(i.state==='live'?'Éles':'Munkapéldány')+' · '+i.position+' · '+(i.ready?'Nyilatkozat teljes':'Ellenőrizendő')));
   const photo=el('img');photo.src='/api/admin/editor/images/'+encodeURIComponent(i.image);photo.alt='';photo.loading='lazy';photo.width=160;li.append(photo);
   for(const [label,value] of [['Forrásmegjelölés',i.credit],['Jogosult',i.rights.holder],['Jogosultság',licenses[i.rights.license]],['Módosítások',i.rights.changes],['Belső igazolás',i.rights.proof],['Eredeti kép',i.rights.sourceUrl],['Licenc',i.rights.licenseUrl]])li.append(el('p',label+': '+(value||'Nincs megadva')));
+  if(i.rights.proofFile){const p=el('a','Igazoló dokumentum letöltése');p.href='/api/admin/individual-news/proof/'+encodeURIComponent(i.rights.proofFile);li.append(p,el('p',' '));}
   const a=el('a','Megnyitás a hírszerkesztőben');a.href='/szerkeszto.html';li.append(a);$('imageList').append(li);
  }
 }
-function loadImages(){ $('imageState').textContent='Betöltés…';HJ.api('/api/admin/individual-news/rights').then(d=>{images=d.images;renderImages()},e=>{$('imageState').textContent=e.message});}
+function loadProofs(){
+ const endpoint='/api/admin/individual-news/proof';
+ HJ.api(endpoint).then(d=>{
+  $('proofList').replaceChildren();$('proofState').textContent=d.proofs.length+' tárolt igazolás';
+  for(const p of d.proofs){
+   const li=el('li');li.className='card';li.append(el('h3',p.filename),el('p',Math.ceil(p.size/1024)+' KiB · '+date(p.created_at)+' · '+(p.used?'Hivatkozott':'Nincs mentett hivatkozás')));
+   const a=el('a','Letöltés');a.href=endpoint+'/'+encodeURIComponent(p.id);li.append(a);
+   if(!p.used){const b=el('button','Nem használt igazolás törlése');b.type='button';b.className='btn ghost';b.onclick=async()=>{if(!confirm('Végleg törlöd a fájlt? Előbb mentsd a nyitott szerkesztőben a hivatkozásokat.'))return;try{await HJ.api(endpoint+'/'+p.id,{method:'DELETE'});loadProofs()}catch(e){$('proofState').textContent=e.message}};li.append(b)}
+   $('proofList').append(li);
+  }
+ },e=>{$('proofState').textContent=e.message});
+}
+function loadImages(){loadProofs(); $('imageState').textContent='Betöltés…';HJ.api('/api/admin/individual-news/rights').then(d=>{images=d.images;renderImages()},e=>{$('imageState').textContent=e.message});}
 $('imageReload').onclick=loadImages;$('imageFilter').onchange=renderImages;$('imageSearch').oninput=renderImages;
 const form=$('incidentForm');
 const keys=['title','facts','affected','effects','measures','risk','authority','authorityNote','people','peopleNote'];
