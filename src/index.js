@@ -8,6 +8,7 @@ import { cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml } fr
 import { NEWS_SCHEMA, loadNewsPublication } from './news-publication.js';
 import { INDIVIDUAL_SCHEMA, individualApi, listIndividual, addIndividualToSeo } from './individual-news.js';
 import { INCIDENT_SCHEMA, incidentApi } from './privacy-incidents.js';
+import { SECURITY_SCHEMA, staff, sessionAllowed, deviceLabel, securityApi, FRESH_MS, READER_MS } from './account-security.js';
 import { ACCESS_SCHEMA, accessUser, accessApi, isBlocked, blockedMessage, canEdit, canModerate } from './account-access.js';
 import { MANUAL_POLICY_SCHEMA, manualMailApi, activeManualMail, manualCounts } from './manual-policy-mail.js';
 
@@ -91,6 +92,7 @@ const SCHEMA = [
   ...NEWS_SCHEMA,
   ...INDIVIDUAL_SCHEMA,
   ...INCIDENT_SCHEMA,
+  ...SECURITY_SCHEMA,
   ...ACCESS_SCHEMA,
   ...MANUAL_POLICY_SCHEMA,
   `CREATE TABLE IF NOT EXISTS settings (
@@ -156,15 +158,20 @@ async function limited(env, key, max, windowMs) {
   return false;
 }
 
-async function currentUser(req, env) {
+async function sessionContext(req, env) {
   const token = getCookie(req, SESSION_COOKIE);
   if (!token) return null;
   const id = await sha256(token);
   const rawUser = await env.DB.prepare(
-    'SELECT u.*, nc.accepted_at AS newsletter_accepted_at FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN newsletter_consent nc ON nc.user_id = u.id WHERE s.id = ? AND s.expires_at > ?'
+    'SELECT u.*, s.id AS security_session, a.created_at AS security_created, a.verified_version, a.pending_secret, m.version AS mfa_version, nc.accepted_at AS newsletter_accepted_at FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN session_security a ON a.session_id=s.id LEFT JOIN account_mfa m ON m.user_id=u.id LEFT JOIN newsletter_consent nc ON nc.user_id = u.id WHERE s.id = ? AND s.expires_at > ?'
   ).bind(id, now()).first();
   const user = await accessUser(env, rawUser);
   if (isBlocked(user) && !isAdmin(env, user)) return null;
+  return user;
+}
+async function currentUser(req, env) {
+  const user=await sessionContext(req,env);
+  if(!sessionAllowed(user,staff(user,isAdmin(env,user))))return null;
   // Naponta egyszer feljegyezzük, hogy használja a fiókot; ezzel a törlési figyelmeztetés is lekerül.
   if (user && (!user.last_seen || user.last_seen < now() - 86400000 || user.warned_at)) {
     await env.DB.prepare('UPDATE users SET last_seen = ?, warned_at = NULL WHERE id = ?').bind(now(), user.id).run();
@@ -197,17 +204,39 @@ async function deleteUser(env, userId) {
     env.DB.prepare('DELETE FROM policy_notified WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM manual_policy_sent WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM session_security WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM account_mfa WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM mfa_recovery WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM mfa_attempts WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM account_access WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM account_access_log WHERE target = ? OR actor = ?').bind(userId,userId),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(userId),
   ]);
 }
 
-async function startSession(env, userId) {
-  const token = randomToken();
-  await env.DB.prepare('INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)')
-    .bind(await sha256(token), userId, now() + SESSION_DAYS * 86400000).run();
-  return cookie(SESSION_COOKIE, token, SESSION_DAYS * 86400);
+async function startSession(req,env,user) {
+  const token=randomToken(),id=await sha256(token),time=now();
+  const required=staff(user,isAdmin(env,user));
+  const m=await env.DB.prepare('SELECT version FROM account_mfa WHERE user_id=?').bind(user.id).first();
+  const pending=required||!!m;
+  const duration=pending?FRESH_MS:READER_MS;
+  const old=getCookie(req,SESSION_COOKIE),oldId=old?await sha256(old):null;
+  await env.DB.batch([
+    ...(oldId?[env.DB.prepare('DELETE FROM sessions WHERE id=?').bind(oldId),env.DB.prepare('DELETE FROM session_security WHERE session_id=?').bind(oldId)]:[]),
+    env.DB.prepare('INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,?)').bind(id,user.id,time+duration),
+    env.DB.prepare('INSERT INTO session_security (session_id,public_id,user_id,created_at,device) VALUES (?,?,?,?,?)').bind(id,crypto.randomUUID(),user.id,time,deviceLabel(req))
+  ]);
+  return {pending,cookie:cookie(SESSION_COOKIE,token,Math.floor(duration/1000))};
+}
+async function securityNotice(env,user,event){
+  if(!validEmail(user.email))return;
+  try{
+    // Értesítésenként és naponta is korlátozzuk, ne lehessen a levelezőt elárasztani.
+    if(await limited(env,'securitynotice:'+user.id+':'+event,1,3600000)||await limited(env,'securitynotice-day:'+user.id,8,86400000))return;
+    const message=event+' a Hírjárat-fiókodban. Ha nem te voltál, ellenőrizd az aktív munkameneteket, védd a postafiókodat és írj a support@hirjarat.hu címre.';
+    const url=(env.SITE_URL||'https://hirjarat.hu')+'/biztonsag.html';
+    await sendEmail(env,user.email,'Hírjárat – biztonsági értesítés',message+'\n'+url,'<p>'+escHtml(message)+'</p><p><a href="'+escHtml(url)+'">Fiókbiztonság</a></p>');
+  }catch{console.error('security notice delivery failed');}
 }
 
 function publicUser(env, u) {
@@ -427,7 +456,8 @@ async function api(req, env, url) {
     if (!row) return err(410, 'Ez a belépő link lejárt vagy már felhasználták. Kérj egy újat.');
     const user = await accessUser(env, await upsertUser(env, { email: row.email }));
     if (isBlocked(user) && !isAdmin(env,user)) return err(403, blockedMessage(user));
-    return json({ ok: true }, 200, { 'set-cookie': await startSession(env, user.id) });
+    const session=await startSession(req,env,user);
+    return json({ ok: true, securityRequired:session.pending }, 200, { 'set-cookie':session.cookie });
   }
 
   // --- belépés Google-lel ---
@@ -467,16 +497,22 @@ async function api(req, env, url) {
     if (typeof info.sub !== 'string' || !info.sub || !email) return redirect('/belepes.html?hiba=google', { 'set-cookie': clear });
     const user = await accessUser(env, await upsertUser(env, { email, googleSub: String(info.sub), name: info.given_name || info.name }));
     if (isBlocked(user) && !isAdmin(env,user)) return redirect('/belepes.html?hiba=tiltott', { 'set-cookie': clear });
-    const headers = new Headers({ location: '/fiok.html', 'cache-control': 'no-store' });
+    const session=await startSession(req,env,user);
+    const headers = new Headers({ location: session.pending?'/biztonsag.html':'/fiok.html', 'cache-control': 'no-store' });
     headers.append('set-cookie', clear);
-    headers.append('set-cookie', await startSession(env, user.id));
+    headers.append('set-cookie', session.cookie);
     return new Response(null, { status: 302, headers });
   }
 
   if (path === '/api/auth/logout' && method === 'POST') {
     const token = getCookie(req, SESSION_COOKIE);
-    if (token) await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(await sha256(token)).run();
+    if(token){const id=await sha256(token);await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE id=?').bind(id),env.DB.prepare('DELETE FROM session_security WHERE session_id=?').bind(id)]);}
     return json({ ok: true }, 200, { 'set-cookie': cookie(SESSION_COOKIE, '', 0) });
+  }
+
+  if(path==='/api/auth/security'||path.startsWith('/api/auth/security/')){
+    const u=await sessionContext(req,env);
+    return securityApi(req,env,path,u,{json,err,readJson,required:staff(u,isAdmin(env,u)),setCookie:seconds=>cookie(SESSION_COOKIE,getCookie(req,SESSION_COOKIE)||'',seconds),notice:(user,event)=>securityNotice(env,user,event)});
   }
 
   // --- leiratkozás az értesítőről, belépés nélkül ---
@@ -1265,6 +1301,8 @@ export default {
         env.DB.prepare('DELETE FROM login_tokens WHERE expires_at <= ?').bind(now()),
         env.DB.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now()),
         env.DB.prepare('DELETE FROM rate WHERE ts < ?').bind(now() - 86400000),
+        env.DB.prepare('DELETE FROM session_security WHERE NOT EXISTS(SELECT 1 FROM sessions WHERE sessions.id=session_security.session_id)'),
+        env.DB.prepare('DELETE FROM mfa_attempts WHERE window_start < ?').bind(now()-86400000),
       ]);
       await env.DB.prepare('DELETE FROM news_reports WHERE created_at < ?').bind(now() - 90 * 86400000).run();
       await env.DB.prepare('DELETE FROM account_access_log WHERE created_at < ?').bind(now() - 90 * 86400000).run();
