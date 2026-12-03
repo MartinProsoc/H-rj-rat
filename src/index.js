@@ -8,6 +8,7 @@ import { cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml } fr
 import { NEWS_SCHEMA, loadNewsPublication } from './news-publication.js';
 import { INDIVIDUAL_SCHEMA, individualApi, listIndividual, addIndividualToSeo } from './individual-news.js';
 import { INCIDENT_SCHEMA, incidentApi } from './privacy-incidents.js';
+import { securityMailBody } from './security-mail.js';
 import { SECURITY_SCHEMA, staff, sessionAllowed, deviceLabel, securityApi, FRESH_MS, READER_MS } from './account-security.js';
 import { ACCESS_SCHEMA, accessUser, accessApi, isBlocked, blockedMessage, canEdit, canModerate } from './account-access.js';
 import { MANUAL_POLICY_SCHEMA, manualMailApi, activeManualMail, manualCounts } from './manual-policy-mail.js';
@@ -228,14 +229,13 @@ async function startSession(req,env,user) {
   ]);
   return {pending,cookie:cookie(SESSION_COOKIE,token,Math.floor(duration/1000))};
 }
-async function securityNotice(env,user,event){
+async function securityNotice(env,user,event,device){
   if(!validEmail(user.email))return;
   try{
     // Értesítésenként és naponta is korlátozzuk, ne lehessen a levelezőt elárasztani.
     if(await limited(env,'securitynotice:'+user.id+':'+event,1,3600000)||await limited(env,'securitynotice-day:'+user.id,8,86400000))return;
-    const message=event+' a Hírjárat-fiókodban. Ha nem te voltál, ellenőrizd az aktív munkameneteket, védd a postafiókodat és írj a support@hirjarat.hu címre.';
-    const url=(env.SITE_URL||'https://hirjarat.hu')+'/biztonsag.html';
-    await sendEmail(env,user.email,'Hírjárat – biztonsági értesítés',message+'\n'+url,'<p>'+escHtml(message)+'</p><p><a href="'+escHtml(url)+'">Fiókbiztonság</a></p>');
+    const m=securityMailBody(event,{time:now(),device});
+    await sendEmail(env,user.email,m.subject,m.text,m.html);
   }catch{console.error('security notice delivery failed');}
 }
 
@@ -512,7 +512,7 @@ async function api(req, env, url) {
 
   if(path==='/api/auth/security'||path.startsWith('/api/auth/security/')){
     const u=await sessionContext(req,env);
-    return securityApi(req,env,path,u,{json,err,readJson,required:staff(u,isAdmin(env,u)),setCookie:(seconds,token)=>cookie(SESSION_COOKIE,token||'',seconds),mint:async()=>{const token=randomToken();return {token,id:await sha256(token)}},notice:(user,event)=>securityNotice(env,user,event)});
+    return securityApi(req,env,path,u,{json,err,readJson,required:staff(u,isAdmin(env,u)),setCookie:(seconds,token)=>cookie(SESSION_COOKIE,token||'',seconds),mint:async()=>{const token=randomToken();return {token,id:await sha256(token)}},notice:(user,event)=>securityNotice(env,user,event,deviceLabel(req))});
   }
 
   // --- leiratkozás az értesítőről, belépés nélkül ---
@@ -1100,6 +1100,9 @@ async function testMail(env, user, kind, to) {
   const site = env.SITE_URL || 'https://hirjarat.hu';
   let m;
   if (kind === 'belepes') m = loginMailBody(`${site}/belepes.html#belepo=teszt`);
+  else if (kind === 'biztonsag-siker') m = securityMailBody('Kétlépcsős azonosítás bekapcsolva, új munkatársi belépés',{device:'Minta eszköz · Böngésző',test:true});
+  else if (kind === 'biztonsag-riasztas') m = securityMailBody('Többszöri sikertelen kétlépcsős azonosítás',{device:'Minta eszköz · Böngésző',test:true});
+  else if (kind === 'biztonsag-kikapcsolas') m = securityMailBody('Kétlépcsős azonosítás kikapcsolva',{device:'Minta eszköz · Böngésző',test:true});
   else if (kind === 'inaktiv') m = inactiveMailBody(env);
   else if (kind === 'terkep') {
     const data = await loadMaps(env, false);
