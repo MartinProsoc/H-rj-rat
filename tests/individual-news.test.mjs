@@ -100,6 +100,14 @@ test('rights validation, attribution and private evidence projection',()=>{
  assert.equal(rightsReady('Fotós',cleanRights({...cc,sourceUrl:'javascript:bad'})),false);
  assert.equal(rightsReady('Fotós',cleanRights({license:'permission',sourceUrl:'https://example.com/photo',confirmed:true})),false);
  assert.equal(rightsReady('Fotós',cleanRights({license:'other',sourceUrl:'https://example.com/photo',proof:'Engedély',confirmed:true})),false);
+ const permission={license:'permission',sourceUrl:'https://example.com/photo',confirmed:true};
+ const proofFile='12345678-1234-1234-1234-123456789012';
+ assert.equal(rightsReady('Fotós',cleanRights({...permission,proof:'E-mailes engedély'})),true);
+ assert.equal(rightsReady('Fotós',cleanRights({...permission,proofFile})),true);
+ assert.equal(rightsReady('Fotós',cleanRights({...permission,proofFile:'invalid'})),false);
+ assert.equal(rightsReady('Fotós',cleanRights({...permission,proofFile,confirmed:false})),false);
+ assert.equal(rightsReady('Fotós',cleanRights({...permission,proofFile,sourceUrl:''})),false);
+ assert.equal(rightsReady('Fotós',cleanRights({...permission,license:'other',proofFile})),false);
  assert.equal(rightsReady('Fotós',cleanRights({license:'own',confirmed:true})),true);
  assert.equal(rightsReady('Fotós',cleanRights({license:'__proto__',confirmed:true})),false);
  const n=cleanNews({...sample,imageCredit:'Fotós',imageRights:cc,blocks:[{type:'text',text:'Cikk'},{type:'image',image:'b'.repeat(64),credit:'Fotós',rights:cc},{type:'gallery',images:[{image:'c'.repeat(64),credit:'Fotós',rights:cc}]}]});
