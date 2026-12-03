@@ -165,6 +165,8 @@ let base;
          await click('#explorerStoryBody .report-button');await until("document.querySelector('#newsReportDialog').open");
          assert.equal(await evaluate("document.querySelector('#newsReportDialog').contains(document.activeElement)"),true,'A meglévő jelentésablak nagyított panelből is használható');
          await evaluate("document.querySelector('#newsReportDialog').close();document.activeElement.blur()");
+         await delay(50);await evaluate("document.activeElement.blur()");
+         assert.equal(await evaluate("document.querySelector('#explorerNext').getBoundingClientRect().bottom<=innerHeight+1"),true,'A léptetőgombok teljes képernyőn is a látható területen maradnak');
          await screenshot(theme+'-390-expanded.png');
          await evaluate("(document.querySelector('#explorerNext').disabled?document.querySelector('#explorerPrev'):document.querySelector('#explorerNext')).click()");
          assert.equal(await evaluate("document.querySelector('#explorerStory').classList.contains('sheet-expanded')"),true,'Hírléptetéskor megmarad a teljes méret');
