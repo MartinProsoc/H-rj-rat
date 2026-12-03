@@ -9,7 +9,7 @@ const month=ms=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Budap
 const button=(label,fn)=>{const b=make('button',null,label);b.type='button';b.addEventListener('click',fn);return b};
 const admin=!!$('hj-news-form'),panel=$('hj-news-panel'),sw=$('hj-view-switch');
 if(!panel||!sw)return;
-let loaded=false,items=[],editing=null,busy=false,picture='',dirty=false,loadError=false,blockEditor=null,coverRights={};
+let team=[],selectedAuthors=[],loaded=false,items=[],editing=null,busy=false,picture='',dirty=false,loadError=false,blockEditor=null,coverRights={};
 const status=$('hj-news-status'),grid=$('hj-news-grid'),search=$('hj-news-search'),filter=$('hj-news-month'),category=$('hj-news-category');
 const mapNodes=admin?['topPanel','loading','empty','workWrap']:['hero','explorer','map','mapHint','legend','filterStatus','megallok','korabbiak','follow'];
 function view(news,update){
@@ -48,9 +48,20 @@ function draw(){
     c.append(b);grid.append(c);
   }
 }
+function authorNames(value){return value.split(',').map(x=>x.trim().replace(/\s+/g,' ')).filter(Boolean)}
+function drawAuthors(){
+ if(!admin)return;
+ const root=$('hj-author-options'),note=$('hj-author-note'),f=$('hj-news-form').elements;root.replaceChildren();
+ const choices=[...selectedAuthors,...team.filter(p=>p.role!=='moderator'&&!selectedAuthors.some(a=>a.id===p.id))];
+ for(const a of choices){const label=make('label','hj-author-choice'),cb=make('input');cb.type='checkbox';cb.checked=selectedAuthors.some(p=>p.id===a.id);label.append(cb,make('span',null,a.name+(!team.some(p=>p.id===a.id&&p.name===a.name)?' (korábban kapcsolt)':'')));root.append(label);cb.addEventListener('change',()=>{
+ const names=authorNames(f.author.value);
+ if(cb.checked){if(selectedAuthors.length>=10){cb.checked=false;note.textContent='Legfeljebb 10 profil választható.';return}const next=names.includes(a.name)?names:[...names,a.name];if(next.join(', ').length>100){cb.checked=false;note.textContent='A szerzőmező legfeljebb 100 karakteres.';return}selectedAuthors.push({id:a.id,name:a.name});f.author.value=next.join(', ')}else{selectedAuthors=selectedAuthors.filter(p=>p.id!==a.id);if(!selectedAuthors.some(p=>p.name===a.name))f.author.value=names.filter(x=>x!==a.name).join(', ')}dirty=true;note.textContent='';drawAuthors();
+ })}
+ if(!choices.length)root.append(make('p','hint','Nincs választható nyilvános szerzői profil.'));
+}
 async function load(){
   status.textContent='Hírek betöltése…';busy=true;loadError=false;
-  try{const data=await HJ.api(admin?'/api/admin/individual-news':'/api/individual-news');items=data.news;loaded=true;status.textContent='';options();draw()}
+  try{const data=await HJ.api(admin?'/api/admin/individual-news':'/api/individual-news');items=data.news;if(admin){try{team=(await HJ.api('/api/team')).team}catch{team=[]}}loaded=true;status.textContent='';options();draw()}
   catch(e){loadError=true;status.textContent=e.message;draw()}
   finally{busy=false}
 }
@@ -62,6 +73,7 @@ function open(n){
  editing=n||null;dirty=false;form.reset();form.hidden=false;
  for(const k of ['name','source','date','category','author','imageAlt','imageCredit','imageCaption'])f[k].value=n?.[k]||'';
  if(!n){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Budapest',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());f.date.value=['year','month','day'].map(k=>p.find(x=>x.type===k).value).join('-')}
+ selectedAuthors=(n?.authorProfiles||[]).map(a=>({...a}));$('hj-author-note').textContent='';drawAuthors();
  picture=n?.image||'';coverRights={...(n?.imageRights||{})};updateImage();blockEditor.open(n);$('hj-block-status').textContent='';
  $('hj-form-title').textContent=n?'Hír szerkesztése':'Új önálló hír';
  $('hj-unpublish').hidden=!n?.published;$('hj-delete').hidden=!n;status.textContent='';
@@ -131,6 +143,7 @@ if(admin){
    if(action==='unpublish'&&!confirm('Elrejted ezt a hírt a nyilvános oldalról?'))return;
    if(!form.reportValidity())return;
    const data={};for(const k of ['name','source','date','category','author','imageAlt','imageCredit','imageCaption'])data[k]=f[k].value;
+   data.authorProfiles=selectedAuthors.filter(a=>authorNames(data.author).includes(a.name));
    data.name=data.name.replace(/[\r\n]+/g,' ');
    try{data.blocks=blockEditor.data()}catch(e){status.textContent=e.message;$('hj-block-status').textContent=e.message;return}
    data.image=picture;if(picture)data.imageRights=coverRights;
