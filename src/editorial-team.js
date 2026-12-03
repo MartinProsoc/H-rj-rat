@@ -38,10 +38,10 @@ export async function teamApi(req,env,path,user,{json,err,readJson}){
  if(path==='/api/team'&&method==='GET')return json({team:await listTeam(env)});
  const match=path.match(/^\/api\/team\/([a-f0-9-]{36})(\/photo)?$/);
  if(match&&method==='GET'&&uuid.test(match[1])){
-  const id=match[1],row=await db.prepare(select+' AND p.public_id=?').bind(id).first();
+  const id=match[1],query=match[2]?select.replace('SELECT p.public_id','SELECT p.photo,p.public_id'):select,row=await db.prepare(query+' AND p.public_id=?').bind(id).first();
   if(!row||!active(env,row))return err(404,'A munkatárs nem található.');
   if(match[2]){
-   const p=await db.prepare('SELECT photo FROM editorial_profiles WHERE public_id=? AND visible=1').bind(id).first();
+   const p=row;
    if(!p?.photo||!validPhoto(p.photo))return err(404,'A profilkép nem található.');
    return new Response(Uint8Array.from(atob(p.photo.split(',')[1]),c=>c.charCodeAt(0)),{headers:{'content-type':'image/jpeg','cache-control':'private, no-store','x-content-type-options':'nosniff'}});
   }
