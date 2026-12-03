@@ -725,6 +725,18 @@ async function api(req, env, url) {
     }});
   }
 
+  if (path === '/api/admin/policy-review' && (method === 'GET' || method === 'POST')) {
+    if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
+    if (method === 'POST') {
+      const body = await readJson(req);
+      if (!body || body.reviewed !== true) return err(400, 'Erősítsd meg a felülvizsgálat elvégzését.');
+      await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('policy_reviewed_at', ?)").bind(String(now())).run();
+    }
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'policy_reviewed_at'").first();
+    const reviewedAt = row ? Number(row.value) : Date.UTC(2026, 11, 3);
+    return json({ reviewedAt, nextReviewAt: reviewedAt + 90 * 86400000, due: now() >= reviewedAt + 90 * 86400000 });
+  }
+
   if (path === '/api/admin/policy' && (method === 'GET' || method === 'POST')) {
     if (!isAdmin(env, user)) return err(403, 'Nincs jogosultságod.');
     const p = await syncPolicy(env);
