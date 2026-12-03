@@ -28,20 +28,25 @@ export function cleanRights(v){
   const license=typeof v.license==='string'&&Object.prototype.hasOwnProperty.call(IMAGE_LICENSES,v.license)?v.license:'';
   return {license,sourceUrl:httpUrl(v.sourceUrl),licenseUrl:IMAGE_LICENSES[license]?.url||httpUrl(v.licenseUrl),changes:txt(v.changes,300),...(txt(v.holder,300)?{holder:txt(v.holder,300)}:{}),...(proofId.test(v.proofFile||'')?{proofFile:v.proofFile}:{}),proof:txt(v.proof,1000),confirmed:v.confirmed===true};
 }
-export function rightsReady(credit,r){
-  if(!r||!r.confirmed||!Object.prototype.hasOwnProperty.call(IMAGE_LICENSES,r.license)||!credit?.trim())return false;
-  if(r.license!=='own'&&!r.sourceUrl)return false;
-  if(r.license==='permission'&&!r.proof?.trim()&&!proofId.test(r.proofFile||''))return false;
-  if(['other','pd'].includes(r.license)&&!r.proof?.trim())return false;
-  if(r.license==='other'&&!r.licenseUrl)return false;
-  return true;
+export function rightsIssues(credit,r){
+  const errors=[],type=r?.license;
+  if(!Object.prototype.hasOwnProperty.call(IMAGE_LICENSES,type))errors.push('hiányzó felhasználási jogosultság');
+  if(!credit?.trim())errors.push('hiányzó nyilvános forrás / szerző');
+  if(type!=='own'&&!httpUrl(r?.sourceUrl))errors.push('hiányzó vagy hibás eredeti forrás URL');
+  if(type==='other'&&!httpUrl(r?.licenseUrl))errors.push('hiányzó vagy hibás licenc URL (írásos engedélynél válaszd a felhasználási engedély kategóriát)');
+  if(type==='permission'&&!r?.proof?.trim()&&!proofId.test(r?.proofFile||''))errors.push('hiányzó belső igazolás vagy csatolt engedély');
+  if(['other','pd'].includes(type)&&!r?.proof?.trim())errors.push('hiányzó belső igazolás');
+  if(r?.confirmed!==true)errors.push('a felhasználási nyilatkozat nincs megerősítve');
+  return errors;
 }
-export function imageRightsErrors(n){
+export function rightsReady(credit,r){return rightsIssues(credit,r).length===0}
+export function imageRightsErrors(n, detailed=false){
   const errors=[];
-  if(n.image&&!rightsReady(n.imageCredit,n.imageRights))errors.push('Borítókép');
+  const add=(label,credit,rights)=>{const issues=rightsIssues(credit,rights);if(issues.length)errors.push(detailed?label+': '+issues.join('; '):label)};
+  if(n.image)add('Borítókép',n.imageCredit,n.imageRights);
   for(const [i,b] of (n.blocks||[]).entries()){
-    if(b.type==='image'&&!rightsReady(b.credit,b.rights))errors.push((i+1)+'. blokk képe');
-    if(b.type==='gallery')for(const [j,p] of b.images.entries())if(!rightsReady(p.credit,p.rights))errors.push((i+1)+'. blokk, '+(j+1)+'. galériakép');
+    if(b.type==='image')add((i+1)+'. blokk képe',b.credit,b.rights);
+    if(b.type==='gallery')for(const [j,p] of b.images.entries())add((i+1)+'. blokk, '+(j+1)+'. galériakép',p.credit,p.rights);
   }
   return errors;
 }
@@ -184,7 +189,7 @@ export async function individualApi(req,env,path,{json,err,readJson,admin}){
   if(!['draft','publish','unpublish'].includes(body.action))return err(400,'Ismeretlen művelet.');
   if(body.action==='publish'&&!readyNews(n))return err(400,'A közzétételhez cím, szöveg és forrás szükséges. A szögletes zárójeles helyőrzőket távolítsd el.');
   if(body.action==='publish'){
-    const missing=imageRightsErrors(n);
+    const missing=imageRightsErrors(n,true);
     if(missing.length)return err(400,'Ellenőrizd a képfelhasználási adatokat: '+missing.join(', ')+'. A forrásmegjelölés önmagában nem engedély.');
   }
   const ids=newsImageIds(n);
