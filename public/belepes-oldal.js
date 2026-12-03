@@ -3,7 +3,7 @@
 'use strict';
 var q=new URLSearchParams(location.search);
 var back=q.get('vissza');
-if(back&&back.charAt(0)==='/'&&back.charAt(1)!=='/'){try{localStorage.setItem('hj_return',back)}catch(e){}}
+if(back&&back.startsWith('/')&&!back.startsWith('//')&&!back.includes('\\')&&new URL(back,location.origin).origin===location.origin){try{localStorage.setItem('hj_return',back)}catch(e){}}
 var notice=document.getElementById('notice');
 function say(t){notice.textContent=t;notice.hidden=false}
 var hiba=q.get('hiba');
