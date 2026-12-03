@@ -45,6 +45,12 @@ async function click(selector){await evaluate(`{const target=document.querySelec
 let navigation=0;
 async function load(suffix=''){const url=new URL(base+suffix);url.searchParams.set('_check',++navigation);await cdp('Page.navigate',{url:url.href});await until("document.querySelectorAll(':is(#cards,#explorerStoryBody) > .card').length>0");await delay(150);await evaluate("document.querySelector('.policy-notice[open] button')?.click()");await delay(30)}
 async function screenshot(name){const r=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(output,name),Buffer.from(r.data,'base64'))}
+async function swipe(selector,dx,dy,cancel=false){
+ const p=await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+ await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p]});
+ for(let i=1;i<=6;i++){await cdp('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:p.x+dx*i/6,y:p.y+dy*i/6}]});await delay(18)}
+ await cdp('Input.dispatchTouchEvent',{type:cancel?'touchCancel':'touchEnd',touchPoints:[]});await delay(220);
+}
 let base;
 (async()=>{
  server.listen(0,'127.0.0.1');await once(server,'listening');base='http://127.0.0.1:'+server.address().port;
@@ -138,6 +144,54 @@ let base;
        assert.equal(await evaluate("getComputedStyle(document.querySelector('#explorerStory')).position"),'fixed');
        assert.ok(await evaluate("document.querySelector('#explorerStory').getBoundingClientRect().height<=innerHeight*.54"));
        assert.equal(await evaluate("document.querySelector('#explorerStoryBody').scrollWidth<=document.querySelector('#explorerStoryBody').clientWidth+1"),true,'A mobilos hírpanelen belül sincs vízszintes görgetés');
+       if(width===390){
+         const selected=await evaluate("document.querySelector('#explorerStoryBody .card').id");
+         await swipe('#explorerHandle',0,-10);
+         assert.equal(await evaluate("document.querySelector('#explorerStory').classList.contains('sheet-expanded')"),false,'Kis ujjmozdulat nem nagyítja ki a panelt');
+         await swipe('#explorerHandle',0,-100,true);
+         assert.equal(await evaluate("document.querySelector('#explorerStory').classList.contains('sheet-expanded')"),false,'Megszakított gesztus nem változtat nézetet');
+         await swipe('#explorerHandle',80,8);
+         assert.equal(await evaluate("document.querySelector('#explorerStory').classList.contains('sheet-expanded')"),false,'Oldalirányú mozdulat nem vált nézetet');
+         await swipe('#explorerHandle',0,-150);
+         assert.equal(await evaluate("document.querySelector('#explorerHandle').getAttribute('aria-expanded')"),'true','A fogantyú felfelé pöccintése teljes képernyőt nyit');
+         assert.equal(await evaluate("(()=>{const r=document.querySelector('#explorerStory').getBoundingClientRect();return r.top>=-1&&r.top<=1&&Math.abs(r.height-innerHeight)<=1})()"),true,'A nagyított panel kitölti a mobilos képernyőt');
+         assert.equal(await evaluate("document.querySelector('#explorerStoryBody .card').id"),selected,'Nagyításkor ugyanaz a hír marad megnyitva');
+         assert.equal(await evaluate("document.body.style.overflow==='hidden' && document.querySelector('.top').inert"),true,'A teljes panel mögötti oldal nem görgethető és nem fókuszálható');
+         await evaluate("document.querySelector('#explorerHandle').focus()");
+         await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});
+         assert.equal(await evaluate("document.querySelector('#explorerStory').contains(document.activeElement)"),true,'A teljes képernyős hírpanel megtartja a fókuszt');
+         await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+         assert.equal(await evaluate("document.activeElement.id"),'explorerHandle');
+         await click('#explorerStoryBody .report-button');await until("document.querySelector('#newsReportDialog').open");
+         assert.equal(await evaluate("document.querySelector('#newsReportDialog').contains(document.activeElement)"),true,'A meglévő jelentésablak nagyított panelből is használható');
+         await evaluate("document.querySelector('#newsReportDialog').close();document.activeElement.blur()");
+         await delay(50);await evaluate("document.activeElement.blur()");
+         assert.equal(await evaluate("document.querySelector('#explorerNext').getBoundingClientRect().bottom<=innerHeight+1"),true,'A léptetőgombok teljes képernyőn is a látható területen maradnak');
+         await screenshot(theme+'-390-expanded.png');
+         await evaluate("(document.querySelector('#explorerNext').disabled?document.querySelector('#explorerPrev'):document.querySelector('#explorerNext')).click()");
+         assert.equal(await evaluate("document.querySelector('#explorerStory').classList.contains('sheet-expanded')"),true,'Hírléptetéskor megmarad a teljes méret');
+         await swipe('#explorerHandle',0,160);
+         assert.equal(await evaluate("document.querySelector('#explorerStory').hidden && !document.querySelector('.top').inert && document.body.style.overflow===''"),true,'A lefelé húzás bezár és feloldja a háttéroldalt');
+         await click(selectLink(second));
+         assert.equal(await evaluate("document.querySelector('#explorerHandle').getAttribute('aria-expanded')"),'false','Újranyitáskor normál méretből indul');
+         const handleTap=await evaluate("(()=>{const r=document.querySelector('#explorerHandle').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+         await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[handleTap]});await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+         await until("document.querySelector('#explorerHandle').getAttribute('aria-expanded')==='true'");
+         assert.equal(await evaluate("document.querySelector('#explorerHandle').getAttribute('aria-expanded')"),'true','A húzásnak van koppintásos alternatívája');
+         await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
+         await until("!document.querySelector('#explorerStory').classList.contains('sheet-expanded')");
+         assert.equal(await evaluate("document.body.style.overflow==='' && !document.querySelector('.top').inert"),true,'Asztali nézetre váltáskor megszűnik a mobilos zárolás');
+         await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+         await evaluate("document.querySelector('#explorerHandle').focus()");
+         await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowUp',code:'ArrowUp',windowsVirtualKeyCode:38});
+         assert.equal(await evaluate("document.querySelector('#explorerHandle').getAttribute('aria-expanded')"),'true','Billentyűzettel is nagyítható');
+         await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});
+         assert.equal(await evaluate("document.querySelector('#explorerStory').hidden"),true,'Billentyűzettel is bezárható');
+         await click(selectLink(second));
+         await swipe('.explorer-story-head',0,130);
+         assert.equal(await evaluate("document.querySelector('#explorerStory').hidden"),true,'A normál méretű panel fejlécén lefelé húzva is bezárul');
+         await click(selectLink(second));
+       }
      }
      if(width>1000)await evaluate('scrollTo(0,0)');await screenshot(theme+'-'+width+'.png');
      await click('#explorerClose');
@@ -151,7 +205,18 @@ let base;
    assert.ok(await evaluate("document.querySelector('#explorerStoryBody').clientHeight>innerHeight"),'A hosszú hír teljes magassága elérhető az oldalon');
    assert.equal(await evaluate("getComputedStyle(document.querySelector('#explorerStoryBody')).overflowY"),'visible','Hosszú cikk esetén sem lesz asztali belső görgető');
    assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'Hosszú cím és URL esetén sincs oldalirányú túlcsordulás');
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+   await click('#explorerHandle');await delay(220);
+   await swipe('#explorerStoryBody',0,-120);
+   assert.equal(await evaluate("document.querySelector('#explorerStoryBody').scrollTop>0 && document.querySelector('#explorerStory').classList.contains('sheet-expanded')"),true,'A hír tartalmának görgetése nem mozgatja vagy zárja be a panelt');
+   await swipe('#explorerHandle',0,150);
    mode='normal';
+ }
+ const otherEdition=Object.keys(data.editions).find(id=>id!==editionId);
+ if(otherEdition){
+   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await load();await click(selectLink(second));await click('#explorerHandle');
+   await evaluate(`document.querySelector('#months').value=${JSON.stringify(otherEdition)};document.querySelector('#months').dispatchEvent(new Event('change'))`);
+   assert.equal(await evaluate("!document.querySelector('#explorerStory').classList.contains('sheet-expanded') && !document.querySelector('.top').inert && document.body.style.overflow===''"),true,'Hónapváltáskor sem marad lezárt háttér vagy teljes képernyős állapot');
  }
  signedIn=true;await load();await click(selectLink(second));
  await click('#explorerStoryBody .savebtn');await until("document.querySelector('#explorerStoryBody .savebtn').getAttribute('aria-pressed')==='true'");await delay(60);
@@ -165,6 +230,6 @@ let base;
  await click('#hj-view-switch button:nth-child(2)');
  assert.equal(await evaluate("getComputedStyle(document.querySelector('#explorer')).display"),'none','Egyedi hírnézetben nincs térkép vagy alsó panel');
  assert.deepEqual(errors,[],'Nincs JavaScript-kivétel');
- console.log('PASS: Explorer kiválasztás, rendezett eszközsor, belépett olvasó mentése/visszavonása, social/hibajelzés, teljes útvonalak, szűrés, billentyűzet, nagyítás, HJJourney, anchor/SEO link, belső görgetősáv és panelkeret nélküli asztali olvasás, kompakt mobilválasztók, 1648/1440/1280/1024/768/412/390/360/320px világos/sötét.');
+ console.log('PASS: mobilpanel fel/le húzása, teljes képernyő, koppintás, billentyűzet, megszakítás, szöveggörgetés, háttér/fókusz zárolás és feloldás; Explorer, mentés/visszavonás, social/hibajelzés, szűrés, nagyítás, HJJourney, anchor/SEO link, 1648/1440/1280/1024/768/412/390/360/320px világos/sötét.');
  console.log('Képek: '+output+(process.env.HJ_MAP_DATA?' (valódi nyilvános adatok)':' (izolált tesztadatok)'));
 })().catch(async e=>{console.error(e);if(ws)console.error(await evaluate("({url:location.href,story:document.querySelector('#explorerStory')?.outerHTML})"));process.exitCode=1}).finally(async()=>{if(ws){try{await cdp('Browser.close')}catch{}ws.close()}if(chrome)chrome.kill();server.close()});
