@@ -16,6 +16,7 @@ Oldal a hirjarat.hu-ra. A nyitóoldal a hónap metrótérképe, alatta a megáll
 | `src/szuro.js` | Hozzászólás- és névszűrő (lásd lent) |
 | `public/adatvedelem.html`, `adatok/adatvedelem-valtozas.json` | Adatkezelési tájékoztató, és mi változott benne legutóbb (ebből megy a levél) |
 | `public/feltetelek.html` | Felhasználási feltételek |
+| `public/copyright.html` | Szerzői jogi tájékoztató, engedélykérés és jogfenntartás |
 | `public/leiratkozas.html` (+ `leiratkozas.js`) | Leiratkozás az értesítőről egy kattintással, belépés nélkül |
 | `public/archivum.html` | Az összes közzétett hónap listája, kereséssel a hírek között (a törölt hónapok nem látszanak). |
 | `public/adatok/terkep.json` | Tartalék tartalom, ha a szerver nem válaszol. Most üres, a hónapok a szerkesztőből jönnek. |
