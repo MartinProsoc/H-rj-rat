@@ -3,7 +3,7 @@
   "hatalyos": "2026. december 2. (felülvizsgálva: 2026. december 3.)",
   "valtozasok": [
     "Pontosítottuk a fióktörlést, a naplózott adatokat, a mentéseket, az értesítők működését és a szolgáltatók szerepét.",
-    "Egyértelművé tettük az automatikus értesítőbeállítás és az érvényes hozzájárulás közötti különbséget."
+    "Az új havi térképek értesítője külön, önkéntes feliratkozáshoz kötött. A régi automatikus beállítás nem jogosít küldésre; a hozzájárulás időpontját és verzióját rögzítjük, és a leiratkozáskor töröljük az aktív hozzájárulási rekordot."
   ],
-  "dokumentumLenyomat": "1ec0d9db36a6218629ce6c8a7e6de17b270a03f0550693b0381ad594e701426f"
+  "dokumentumLenyomat": "47b791f48bf3abcf20f3561bbcb5cfb5ed4574266d9742e4814c0614a7ae8bfe"
 }
