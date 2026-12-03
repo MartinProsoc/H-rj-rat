@@ -46,6 +46,7 @@
 
   <section id="modLink" hidden><h2>Munkatársi felület</h2><p id="staffRole" class="hint"></p><div class="row"><a id="editorLink" class="btn ghost" href="/szerkeszto.html" hidden>Hírszerkesztő</a><a id="moderatorLink" class="btn ghost" href="/moderacio.html" hidden>Moderálás</a><a id="accountsLink" class="btn ghost" href="/moderacio.html#accountsSection" hidden>Fiókok és szerepkörök</a></div></section>
 
+  <section id="editorialProfile" hidden><h2>Nyilvános munkatársi profil</h2><p>A megadott név, opcionális kép és szerepkör csak külön engedélyezés után látható a <a href="/szerkesztoseg">Szerkesztőség</a> oldalon. Az e-mail-címed nem kerül ki. Részletek: <a href="/adatvedelem#nyilvanos-profil">adatkezelési tájékoztató</a>. A nyilvánosság visszavonható, a korábbi cikkek szerzői megjelölése megmarad.</p><form id="editorialForm" class="stack"><label for="editorialName">Nyilvános név / álnév</label><input id="editorialName" maxlength="100" required autocomplete="off"><label for="editorialPhoto">Saját, közzétételre jogosult profilkép (opcionális)</label><input id="editorialPhoto" type="file" accept="image/*"><img id="editorialPhotoPreview" alt="Profilkép előnézete" width="96" height="96" hidden><button type="button" class="btn ghost" id="editorialPhotoRemove" hidden>Kép eltávolítása</button><label class="check"><input type="checkbox" id="editorialVisible"> Hozzájárulok a nyilvános munkatársi profil megjelenítéséhez.</label><button class="btn" type="submit">Profil mentése</button><button type="button" class="btn ghost" id="editorialErase">Profiladatok törlése</button><p class="hint" id="editorialStatus" role="status"></p></form></section>
   <section><h2>Fiókbiztonság</h2><p>Kétlépcsős azonosítás, helyreállítási kódok és a bejelentkezett eszközök kezelése.</p><a class="btn ghost" href="/biztonsag.html">Biztonsági beállítások</a></section>
   <h2>Kilépés és törlés</h2>
   <div class="row">
@@ -65,5 +66,6 @@
 <script src="/fiok.js"></script>
 <script src="/tajekoztato.js" defer></script>
 <script src="/fiok-oldal.js"></script>
+<script src="/munkatars-profil.js" defer></script>
 </body>
 </html>

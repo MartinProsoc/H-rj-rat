@@ -27,5 +27,5 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/account-security.test.mjs tests/account-access.test.mjs tests/incident-report.test.mjs tests/compliance.test.mjs tests/security-mail.test.mjs
-      - run: node --test tests/individual-news.test.mjs tests/news-publication.test.mjs tests/cikk-instagram.test.cjs
+      - run: node --test tests/individual-news.test.mjs tests/news-publication.test.mjs tests/cikk-instagram.test.cjs tests/editorial-team.test.mjs
       - run: node tests/policy-notice.cjs

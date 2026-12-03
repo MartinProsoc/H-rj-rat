@@ -19,7 +19,7 @@ function sourceHtml(source,compact=false){return real(source).split(/(https?:\/\
 
 function cardHtml(month,edition){return visibleStations(edition).sort((a,b)=>day(a)-day(b)).map(s=>{const path=articlePath(month,s),summary=real(s.summary),source=real(s.source);return `<article class="card" id="m-${esc(s.id)}">${s.date?`<p class="date">${esc(s.date)}</p>`:''}<h3>${esc(oneLine(s.name))}</h3>${summary?`<p>${esc(summary)}</p>`:''}${source?`<p class="src">Forrás: ${sourceHtml(source)}</p>`:''}${path?`<p><a class="more" href="${esc(path)}">A hír önálló oldala →</a></p>`:''}</article>`;}).join('');}
 
-function sitemapXml(maps,origin){const urls=['/','/archivum','/rolunk','/adatvedelem','/feltetelek','/copyright','/szerkesztosegi-alapelvek'];for(const [month,ed] of Object.entries(maps.editions||{}).sort()){const stations=visibleStations(ed);if(!/^\d{4}-\d{2}$/.test(month)||!stations.length)continue;if(stations.some(s=>!s.individual))urls.push(`/?ho=${month}`);for(const s of stations){const p=articlePath(month,s);if(p)urls.push(p);}}return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+[...new Set(urls)].map(p=>`  <url><loc>${esc(origin+p)}</loc></url>`).join('\n')+'\n</urlset>\n';}
+function sitemapXml(maps,origin){const urls=['/','/archivum','/rolunk','/adatvedelem','/feltetelek','/copyright','/szerkesztosegi-alapelvek','/szerkesztoseg'];for(const [month,ed] of Object.entries(maps.editions||{}).sort()){const stations=visibleStations(ed);if(!/^\d{4}-\d{2}$/.test(month)||!stations.length)continue;if(stations.some(s=>!s.individual))urls.push(`/?ho=${month}`);for(const s of stations){const p=articlePath(month,s);if(p)urls.push(p);}}return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+[...new Set(urls)].map(p=>`  <url><loc>${esc(origin+p)}</loc></url>`).join('\n')+'\n</urlset>\n';}
 
 function isoDate(value){return Number.isFinite(value)&&value>0&&value<=8640000000000000?new Date(value).toISOString():'';}
 function publicationLabel(value){return new Intl.DateTimeFormat('hu-HU',{timeZone:'Europe/Budapest',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(value));}
@@ -82,7 +82,7 @@ function articleDocument(maps,path,origin,publication=new Map(),{preview=false}=
   const published=isoDate(p?.published_at),modified=isoDate(p?.modified_at);
   const schema={'@context':'https://schema.org','@type':published&&source?'NewsArticle':'Article',headline:name,description:oneLine(summary),articleBody:summary,inLanguage:'hu',mainEntityOfPage:canonical,publisher:{'@type':'Organization',name:'Hírjárat',url:origin+'/',logo:{'@type':'ImageObject',url:origin+'/apple-touch-icon.png'}}};
   const author=oneLine(s.individual?s.author:'')||'Hírjárat';
-  schema.author=author==='Hírjárat'?{'@type':'Organization',name:'Hírjárat',url:origin+'/rolunk#szerkesztoseg'}:{'@type':'Person',name:author};
+  schema.author=Array.isArray(s.authorProfiles)&&s.authorProfiles.length?author.split(',').map(n=>n.trim()).filter(Boolean).map(name=>({'@type':'Person',name})):author==='Hírjárat'?{'@type':'Organization',name:'Hírjárat',url:origin+'/rolunk#szerkesztoseg'}:{'@type':'Person',name:author};
   // Third-party web publication permission is not necessarily social-media permission.
   const exportPhoto=!preview&&image&&s.imageRights?.license==='own'&&oneLine(s.imageCredit)&&oneLine(s.imageCredit).length<=160?image:'';
   const exportDate=published?publicationLabel(p.published_at):oneLine(s.date);

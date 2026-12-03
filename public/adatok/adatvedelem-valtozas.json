@@ -1,15 +1,11 @@
 {
-  "verzio": "2026-12-03.3",
+  "verzio": "2026-12-03.4",
   "hatalyos": "A felülvizsgált szöveg közzétételétől.",
   "valtozasok": [
-    "Pontosítottuk a fióktörlést, a naplózott adatokat, a mentéseket, az értesítők működését és a szolgáltatók szerepét.",
-    "Az új havi térképek értesítője külön, önkéntes feliratkozáshoz kötött. A régi automatikus beállítás nem jogosít küldésre; a hozzájárulás időpontját és verzióját rögzítjük, és a leiratkozáskor töröljük az aktív hozzájárulási rekordot.",
-    "Az értesítések külön érdemi verzióhoz kötődnek; a kisebb szövegjavítások nem indítanak új értesítést.",
-    "Az adatvédelmi incidensnyilvántartás és a képfelhasználási engedélyeket igazoló dokumentumok kezelésének célját, hozzáférését és megőrzési feltételeit ismertetjük.",
-    "A munkatársi fiókoknál kötelező, az olvasóknál választható kétlépcsős azonosítás, a helyreállítási kódok, a munkamenetkezelés és a biztonsági értesítések adatkezelését ismertetjük."
+    "Az opcionális nyilvános munkatársi profil adatairól, a hozzájárulás visszavonásáról és a cikkek szerzői megjelöléséről adunk tájékoztatást."
   ],
-  "dokumentumLenyomat": "ee0f54e3112fb9ead118d3264963c89cabed33eae8eb31bb777d0a96365879cd",
-  "revizio": "2026-12-03.3",
+  "dokumentumLenyomat": "43a405f57bf457d144e22772d571e1836cb73e0c827f35c2f9390864917d783b",
+  "revizio": "2026-12-03.4",
   "kategoria": "erdemi",
-  "megjegyzes": "Kétlépcsős azonosítás és munkamenetbiztonság"
+  "megjegyzes": "Nyilvános munkatársi profil"
 }

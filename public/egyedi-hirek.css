@@ -176,3 +176,5 @@
 .hj-preview-bar span{font-size:13px;line-height:1.4}
 .hj-preview-bar .btn{color:#16181D;border-color:#16181D;background:transparent;font-size:14px}
 .hj-article-actions button:disabled{opacity:.55;cursor:not-allowed}
+
+#hj-author-profiles{min-width:0;border:1px solid var(--rule);border-radius:12px;padding:12px}#hj-author-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:7px}.hj-news-form .hj-author-choice{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}.hj-author-choice input{flex:none}.hj-author-choice span{min-width:0}

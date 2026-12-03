@@ -1,3 +1,4 @@
+import { cleanAuthorProfiles, verifyAuthorProfiles } from './editorial-team.js';
 import { publicationKey } from './news-publication.js';
 export const INDIVIDUAL_SCHEMA=[
   'CREATE TABLE IF NOT EXISTS individual_news (id TEXT PRIMARY KEY, month TEXT NOT NULL, draft TEXT NOT NULL, live TEXT, published_at INTEGER, modified_at INTEGER, revision TEXT NOT NULL)',
@@ -88,7 +89,7 @@ export function cleanNews(v){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(+d)||d.toISOString().slice(0,10)!==date)return null;
   const blocks=v.blocks===undefined?undefined:cleanBlocks(v.blocks);
   if(blocks===null)return null;
-  return {name:txt(v.name,180),summary:blocks===undefined?txt(v.summary,TEXT_LIMIT):blockText(blocks),source:txt(v.source,2000),date,category:txt(v.category,60),author:txt(v.author,100).replace(/\s+/g,' '),
+  return {name:txt(v.name,180),summary:blocks===undefined?txt(v.summary,TEXT_LIMIT):blockText(blocks),source:txt(v.source,2000),date,category:txt(v.category,60),author:txt(v.author,100).replace(/\s+/g,' '),...(Array.isArray(v.authorProfiles)?{authorProfiles:cleanAuthorProfiles(v.authorProfiles)}:{}),
     image:imageId.test(v.image||'')?v.image:'',imageAlt:txt(v.imageAlt,200),imageCredit:txt(v.imageCredit,300),imageCaption:txt(v.imageCaption,300),...(imageId.test(v.image||'')&&v.imageRights?{imageRights:cleanRights(v.imageRights)}:{}),...(blocks===undefined?{}:{blocks})};
 }
 export function readyNews(n){return !!(n&&n.name&&n.summary&&n.source&&!n.summary.includes('['));}
@@ -195,6 +196,7 @@ export async function individualApi(req,env,path,{json,err,readJson,admin}){
     const {results}=await db.prepare('SELECT id FROM image_rights_proof WHERE id IN ('+proofIds.map(()=>'?').join(',')+')').bind(...proofIds).all();
     if(results.length!==proofIds.length)return err(400,'Egy vagy több csatolt képengedély nem található. Töltsd fel újra vagy távolítsd el a hivatkozást.');
   }
+  if(n.authorProfiles?.length&&!await verifyAuthorProfiles(env,n.authorProfiles,old?JSON.parse(old.draft).authorProfiles:[],n.author))return err(400,'A szerzői profilok és a szerzői nevek nem egyeznek, vagy a munkatárs már nem választható.');
   const draft=JSON.stringify(n),now=Date.now(),rev=crypto.randomUUID();
   const live=body.action==='publish'?draft:body.action==='unpublish'?null:old?.live??null;
   const pub=body.action==='publish'?(old?.published_at??now):old?.published_at??null;
