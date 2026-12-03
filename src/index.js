@@ -124,7 +124,7 @@ function randomToken(n = 32) { return b64url(crypto.getRandomValues(new Uint8Arr
 async function sha256(text) { return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(text)))); }
 
 function json(data, status = 200, headers = {}) {
-  return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+  return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'strict-transport-security': 'max-age=31536000', ...headers } });
 }
 const err = (status, message) => json({ error: message }, status);
 
@@ -149,14 +149,10 @@ function isAdmin(env, user) {
 
 // Egyszerű, adatbázisban számolt korlát: legfeljebb `max` kérés `windowMs` alatt.
 async function limited(env, key, max, windowMs) {
-  const since = now() - windowMs;
-  const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM rate WHERE key = ? AND ts > ?').bind(key, since).first();
-  if (row.n >= max) return true;
-  await env.DB.batch([
-    env.DB.prepare('INSERT INTO rate (key, ts) VALUES (?, ?)').bind(key, now()),
-    env.DB.prepare('DELETE FROM rate WHERE ts < ?').bind(now() - 86400000),
-  ]);
-  return false;
+  const time = now();
+  // One SQLite write statement: simultaneous requests cannot all pass a stale count.
+  const row = await env.DB.prepare('INSERT INTO rate (key, ts) SELECT ?, ? WHERE (SELECT COUNT(*) FROM rate WHERE key = ? AND ts > ?) < ? RETURNING ts').bind(key, time, key, time - windowMs, max).first();
+  return !row;
 }
 
 async function sessionContext(req, env) {
@@ -448,7 +444,8 @@ async function api(req, env, url) {
   if (path === '/api/auth/email/verify' && method === 'POST') {
     const body = await readJson(req);
     const token = String(body && body.token || '');
-    if (!token) return err(400, 'Hiányzó belépő link.');
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return err(400, 'Hiányzó vagy hibás belépő link.');
+    if (await limited(env, 'verifyip:' + ip, 60, 60000)) return err(429, 'Túl sok próbálkozás. Próbáld újra később.');
     const id = await sha256(token);
     // Atomi felhasználás: párhuzamos kérés sem válthatja be kétszer ugyanazt a linket.
     const row = await env.DB.prepare('DELETE FROM login_tokens WHERE id = ? AND expires_at > ? RETURNING email').bind(id, now()).first();
@@ -463,28 +460,32 @@ async function api(req, env, url) {
   // --- belépés Google-lel ---
   if (path === '/api/auth/google' && method === 'GET') {
     if (!env.GOOGLE_CLIENT_ID) return redirect('/belepes.html?hiba=google');
-    const state = randomToken(16);
+    const state = randomToken(32);
+    const verifier = randomToken(32);
     const q = new URLSearchParams({
       client_id: env.GOOGLE_CLIENT_ID,
       redirect_uri: `${url.origin}/api/auth/google/callback`,
       response_type: 'code',
       scope: 'openid email profile',
       state,
+      code_challenge: await sha256(verifier),
+      code_challenge_method: 'S256',
       prompt: 'select_account',
     });
-    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q, { 'set-cookie': cookie('hj_state', state, 600) });
+    return redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q, { 'set-cookie': cookie('hj_state', state + '.' + verifier, 600) });
   }
 
   if (path === '/api/auth/google/callback' && method === 'GET') {
     const state = url.searchParams.get('state');
     const code = url.searchParams.get('code');
     const clear = cookie('hj_state', '', 0);
-    if (!code || !state || state !== getCookie(req, 'hj_state')) return redirect('/belepes.html?hiba=google', { 'set-cookie': clear });
+    const [expectedState, verifier] = (getCookie(req, 'hj_state') || '').split('.');
+    if (!code || !state || state !== expectedState || !/^[A-Za-z0-9_-]{43}$/.test(verifier || '')) return redirect('/belepes.html?hiba=google', { 'set-cookie': clear });
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
+        code, code_verifier: verifier, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
         redirect_uri: `${url.origin}/api/auth/google/callback`, grant_type: 'authorization_code',
       }),
     });
@@ -498,7 +499,7 @@ async function api(req, env, url) {
     const user = await accessUser(env, await upsertUser(env, { email, googleSub: String(info.sub), name: info.given_name || info.name }));
     if (isBlocked(user) && !isAdmin(env,user)) return redirect('/belepes.html?hiba=tiltott', { 'set-cookie': clear });
     const session=await startSession(req,env,user);
-    const headers = new Headers({ location: session.pending?'/biztonsag.html':'/fiok.html', 'cache-control': 'no-store' });
+    const headers = new Headers({ location: session.pending?'/biztonsag.html':'/fiok.html', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' });
     headers.append('set-cookie', clear);
     headers.append('set-cookie', session.cookie);
     return new Response(null, { status: 302, headers });
@@ -1199,7 +1200,7 @@ async function homePage(req, env, url) {
     } catch (e) { console.error('home boot failed', e && e.message); }
   }
   // Személyes adat is lehet benne, ezért közös gyorsítótár nem tárolhatja.
-  headers.set('cache-control', 'private, no-cache');
+  headers.set('cache-control', 'private, no-store');
   const bootHtml = `<script type="application/json" id="kezdoAdat">${JSON.stringify(boot).replace(/</g, '\\u003c')}</script>\n`;
   const rw = new HTMLRewriter()
     .on('script[src="/fiok.js"]', { element(el) { el.before(bootHtml, { html: true }); } });
@@ -1229,7 +1230,7 @@ export default {
     if (url.pathname.startsWith('/api/')) {
       if (!env.DB) return err(503, 'A fiókok még nincsenek beállítva.');
       try { return await api(req, env, url); }
-      catch (e) { console.error(e && e.stack || e); return err(500, 'Valami hiba történt. Próbáld újra.'); }
+      catch (e) { console.error('API request failed', e instanceof Error ? e.name : 'UnknownError'); return err(500, 'Valami hiba történt. Próbáld újra.'); }
     }
     if (['/szerkeszto', '/szerkeszto.html', '/kiadas', '/kiadas.html', '/moderacio', '/moderacio.html', '/megfeleles', '/megfeleles.html'].includes(url.pathname)) {
       if (!env.DB) return new Response('A szerkesztő adatbázisa még nincs beállítva.', {
