@@ -127,7 +127,7 @@ const err = (status, message) => json({ error: message }, status);
 
 function getCookie(req, name) {
   const m = (req.headers.get('cookie') || '').match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
-  return m ? decodeURIComponent(m[1]) : null;
+  try { return m ? decodeURIComponent(m[1]) : null; } catch { return null; }
 }
 function cookie(name, value, maxAge) {
   return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
@@ -421,9 +421,9 @@ async function api(req, env, url) {
     const token = String(body && body.token || '');
     if (!token) return err(400, 'Hiányzó belépő link.');
     const id = await sha256(token);
-    const row = await env.DB.prepare('SELECT * FROM login_tokens WHERE id = ?').bind(id).first();
-    await env.DB.prepare('DELETE FROM login_tokens WHERE id = ? OR expires_at < ?').bind(id, now()).run();
-    if (!row || row.expires_at < now()) return err(410, 'Ez a belépő link lejárt vagy már felhasználták. Kérj egy újat.');
+    // Atomi felhasználás: párhuzamos kérés sem válthatja be kétszer ugyanazt a linket.
+    const row = await env.DB.prepare('DELETE FROM login_tokens WHERE id = ? AND expires_at > ? RETURNING email').bind(id, now()).first();
+    if (!row) return err(410, 'Ez a belépő link lejárt vagy már felhasználták. Kérj egy újat.');
     const user = await accessUser(env, await upsertUser(env, { email: row.email }));
     if (isBlocked(user) && !isAdmin(env,user)) return err(403, blockedMessage(user));
     return json({ ok: true }, 200, { 'set-cookie': await startSession(env, user.id) });
@@ -462,7 +462,8 @@ async function api(req, env, url) {
     const infoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { authorization: `Bearer ${tokens.access_token}` } });
     if (!infoRes.ok) return redirect('/belepes.html?hiba=google', { 'set-cookie': clear });
     const info = await infoRes.json();
-    const email = info.email && info.email_verified ? String(info.email).toLowerCase() : null;
+    const email = info.email_verified === true && validEmail(info.email) ? info.email.toLowerCase() : null;
+    if (typeof info.sub !== 'string' || !info.sub || !email) return redirect('/belepes.html?hiba=google', { 'set-cookie': clear });
     const user = await accessUser(env, await upsertUser(env, { email, googleSub: String(info.sub), name: info.given_name || info.name }));
     if (isBlocked(user) && !isAdmin(env,user)) return redirect('/belepes.html?hiba=tiltott', { 'set-cookie': clear });
     const headers = new Headers({ location: '/fiok.html', 'cache-control': 'no-store' });
@@ -1208,7 +1209,8 @@ export default {
         }
         const asset = await env.ASSETS.fetch(req);
         const headers = new Headers(asset.headers);
-        headers.set('cache-control', 'no-store');
+        for (const [k,v] of Object.entries(PAGE_HEADERS)) if (!headers.has(k)) headers.set(k,v);
+        headers.set('cache-control', 'private, no-store');
         headers.set('x-robots-tag', 'noindex');
         if (url.pathname.startsWith('/szerkeszto')) {
           const csp = headers.get('content-security-policy') || PAGE_HEADERS['content-security-policy'];
@@ -1258,6 +1260,11 @@ export default {
   async scheduled(event, env, ctx) {
     if (env.DB) ctx.waitUntil((async () => {
       await ensureSchema(env);
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM login_tokens WHERE expires_at <= ?').bind(now()),
+        env.DB.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now()),
+        env.DB.prepare('DELETE FROM rate WHERE ts < ?').bind(now() - 86400000),
+      ]);
       await env.DB.prepare('DELETE FROM news_reports WHERE created_at < ?').bind(now() - 90 * 86400000).run();
       await env.DB.prepare('DELETE FROM account_access_log WHERE created_at < ?').bind(now() - 90 * 86400000).run();
       await dailyMail(env);
