@@ -21,11 +21,11 @@ if(m){
   var go=document.getElementById('confirmBtn');
   go.addEventListener('click',function(){
     go.disabled=true;
-    HJ.api('/api/auth/email/verify',{method:'POST',body:{token:token}}).then(function(){location.replace('/fiok.html')},function(e){
+    HJ.api('/api/auth/email/verify',{method:'POST',body:{token:token}}).then(function(d){location.replace(d.securityRequired?'/biztonsag.html':'/fiok.html')},function(e){
       go.disabled=false;box.hidden=true;document.getElementById('loginBox').hidden=false;say(e.message);
     });
   });
-}else HJ.me().then(function(u){if(u)location.replace('/fiok.html')});
+}else if(q.get('ujra')!=='1')HJ.me().then(function(u){if(u)location.replace('/fiok.html')});
 var form=document.getElementById('emailForm');
 form.addEventListener('submit',function(ev){
   ev.preventDefault();
