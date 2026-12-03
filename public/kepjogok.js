@@ -28,6 +28,21 @@ window.HJImageRights={
   const changes=field('Módosítások (pl. vágás, színkorrekció)','changes',300);
   const proof=field('Belső igazolás / engedély adatai (nem nyilvános)','proof',1000,true);
   proof.input.placeholder='Pl. engedély dátuma, archivált licencoldal helye, feltételek';
+  const attachment=el('div'),attachmentState=el('p'),download=el('a','Igazolás letöltése'),remove=el('button','Csatolás eltávolítása'),file=el('input'),labelFile=el('label','Igazoló dokumentum (PDF, EML, PNG, JPEG; legfeljebb 1 MB)');
+  file.type='file';file.accept='.pdf,.eml,.png,.jpg,.jpeg';labelFile.append(file);
+  remove.type='button';remove.className='btn ghost';download.rel='noopener';download.download='';
+  attachment.append(labelFile,attachmentState,download,remove);fields.append(attachment);
+  const proofRoot='/api/admin/individual-news/proof';
+  function attachmentView(){download.hidden=remove.hidden=!r.proofFile;if(r.proofFile)download.href=proofRoot+'/'+encodeURIComponent(r.proofFile);attachmentState.textContent=r.proofFile?'Igazolás csatolva. Csak jogosult szerkesztők férhetnek hozzá.':'Nincs dokumentum csatolva. Csak a szükséges, lehetőleg kitakart adatokat tartalmazó igazolást töltsd fel.';}
+  file.addEventListener('change',async()=>{
+   const f=file.files[0];if(!f)return;if(f.size>1000000){attachmentState.textContent='Legfeljebb 1 MB lehet egy igazolás.';file.value='';return}
+   file.disabled=remove.disabled=true;
+   try{const response=await fetch(proofRoot,{method:'POST',credentials:'same-origin',headers:{'content-type':'application/octet-stream','x-proof-name':encodeURIComponent(f.name)},body:f});const data=await response.json();if(!response.ok)throw Error(data.error||'Nem sikerült feltölteni.');r.proofFile=data.id;reset();change();attachmentView()}
+   catch(e){attachmentState.textContent=e.message}
+   finally{file.disabled=remove.disabled=false;file.value=''}
+  });
+  remove.addEventListener('click',()=>{if(!confirm('Eltávolítod a csatolást ebből a képadatlapból? A fájl a nyilvántartásban megmarad, amíg külön nem törlöd.'))return;delete r.proofFile;reset();change();attachmentView()});
+  attachmentView();
   const checkLabel=el('label'),check=el('input');check.type='checkbox';check.checked=r.confirmed===true;
   checkLabel.className='hj-rights-check';checkLabel.append(check,el('span','Ellenőriztem, hogy jogosult vagyok a kép közzétételére és az alkalmazott módosításokra.'));fields.append(checkLabel);
   function update(){heading.textContent='Képfelhasználási adatok · '+(ready(r,credit())?'Nyilatkozat teljes':'Ellenőrizendő');heading.dataset.complete=String(ready(r,credit()))}
