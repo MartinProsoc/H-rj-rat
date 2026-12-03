@@ -31,7 +31,8 @@ function visit(index,scroll){
   selectMap(st.mini,s);selectMap(document.getElementById('map'),s);
   var halo=st.mini.querySelector('.reader-halo');if(halo){halo.setAttribute('cx',s.x);halo.setAttribute('cy',s.y)}
   history.replaceState(history.state,'',stationUrl(st.id,s));
-  if(scroll)tools.scrollIntoView({block:'start'});
+  if(window.HJExplorer)HJExplorer.select(s.id,!!scroll,false);
+  else if(scroll)tools.scrollIntoView({block:'start'});
 }
 function stop(){
   var st=state,s=st.list[st.index];st.active=false;visit(st.index,false);

@@ -78,8 +78,8 @@ function drawMap(ed,box){
   ed.lines.forEach(function(l){
     if(l._pts.length<2)return;
     var d=pathD(l._pts,40);
-    el('path',{d:d,fill:'none',style:'stroke:var(--panel)','stroke-width':24,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
-    var p=el('path',{d:d,fill:'none',stroke:l.color,'stroke-width':16,'stroke-linejoin':'round','stroke-linecap':l.dashed?'butt':'round'},svg);
+    el('path',{'data-line':l.id,d:d,fill:'none',style:'stroke:var(--panel)','stroke-width':24,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
+    var p=el('path',{'data-line':l.id,d:d,fill:'none',stroke:l.color,'stroke-width':16,'stroke-linejoin':'round','stroke-linecap':l.dashed?'butt':'round'},svg);
     if(l.dashed)p.setAttribute('stroke-dasharray','30 22');
   });
   Object.keys(st).forEach(function(id){

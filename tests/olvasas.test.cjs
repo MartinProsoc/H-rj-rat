@@ -37,7 +37,7 @@ async function cdp(method,params={}){const id=++seq;const result=new Promise((re
 async function evaluate(expression){const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw new Error(JSON.stringify(r.exceptionDetails));return r.result.value}
 async function until(expression){for(let i=0;i<150;i++){if(await evaluate(expression))return;await delay(30)}throw new Error('Várakozás lejárt: '+expression)}
 async function click(selector){await evaluate(`{const target=document.querySelector(${JSON.stringify(selector)});if(target.click)target.click();else target.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}`)}
-async function load(suffix=''){await cdp('Page.navigate',{url:base+suffix});await until("document.querySelectorAll('#cards .card').length>0");await delay(150);await evaluate("document.querySelector('.policy-notice[open] button')?.click()");await delay(30)}
+async function load(suffix=''){await cdp('Page.navigate',{url:base+suffix});await until("document.querySelectorAll(':is(#cards,#explorerStoryBody) > .card').length>0");await delay(150);await evaluate("document.querySelector('.policy-notice[open] button')?.click()");await delay(30)}
 async function screenshot(name){const r=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});fs.writeFileSync(path.join(output,name),Buffer.from(r.data,'base64'))}
 let base;
 (async()=>{
@@ -56,9 +56,9 @@ let base;
  await load();
  assert.equal(await evaluate("typeof HJReader.enhance==='function' && typeof HJJourney.setup==='function'"),true,'A meglévő olvasói funkciók megmaradnak');
  assert.equal(await evaluate("document.querySelectorAll('.report-button').length"),3,'A hibajelzés minden hírnél megmarad');
- assert.equal(await evaluate("document.querySelectorAll('#cards .card').length"),3,'A piszkozat rejtve marad');
+ assert.equal(await evaluate("document.querySelectorAll(':is(#cards,#explorerStoryBody) > .card').length"),3,'A piszkozat rejtve marad');
  await click('.reader-tools > button');
- assert.equal(await evaluate("document.querySelector('#cards .card:not([hidden])').id"),'m-elso');
+ assert.equal(await evaluate("document.querySelector(':is(#cards,#explorerStoryBody) > .card:not([hidden])').id"),'m-elso');
  assert.equal(await evaluate("document.querySelector('.reader-nav button').disabled"),true);
  assert.equal(await evaluate("document.querySelector('.reader-map .reader-current').dataset.station"),'elso');
  assert.equal(await evaluate("document.querySelector('.reader-tools > button').getAttribute('aria-expanded')"),'true');
@@ -68,17 +68,17 @@ let base;
  await click('.reader-tools > button');
  assert.equal(await evaluate(`document.querySelector('.topic-filter[data-line=""]').getAttribute('aria-pressed')`),'true');
  await click('.reader-nav button:nth-of-type(2)');
- assert.equal(await evaluate("document.querySelector('#cards .card:not([hidden])').id"),'m-masodik');
+ assert.equal(await evaluate("document.querySelector(':is(#cards,#explorerStoryBody) > .card:not([hidden])').id"),'m-masodik');
  assert.equal(await evaluate('location.hash'),'#m-masodik');
  await click('.reader-nav button:nth-of-type(2)');
  assert.equal(await evaluate("document.querySelector('.reader-nav button:nth-of-type(2)').textContent"),'Befejezés');
  await click('.reader-nav button:nth-of-type(2)');
- assert.equal(await evaluate("document.querySelectorAll('#cards .card:not([hidden])').length"),3);
+ assert.equal(await evaluate("document.querySelectorAll(':is(#cards,#explorerStoryBody) > .card:not([hidden])').length"),3);
  await load('/?ho=2026-11#m-masodik');await click('.reader-tools > button');
- assert.equal(await evaluate("document.querySelector('#cards .card:not([hidden])').id"),'m-masodik','Mélylinkről folytat');
- await click('#zoomBtn');await click('#zoomBox a[href="#m-utolso"]');await until("document.querySelector('#cards .card:not([hidden])').id==='m-utolso'");
+ assert.equal(await evaluate("document.querySelector(':is(#cards,#explorerStoryBody) > .card:not([hidden])').id"),'m-masodik','Mélylinkről folytat');
+ await click('#zoomBtn');await click('#zoomBox a[href="#m-utolso"]');await until("document.querySelector(':is(#cards,#explorerStoryBody) > .card:not([hidden])').id==='m-utolso'");
  assert.equal(await evaluate("document.querySelector('#zoom').hidden"),true,'Nagyítóból is a kiválasztott hírre lép');
- await evaluate("location.hash='m-elso'");await until("document.querySelector('#cards .card:not([hidden])').id==='m-elso'");
+ await evaluate("location.hash='m-elso'");await until("document.querySelector(':is(#cards,#explorerStoryBody) > .card:not([hidden])').id==='m-elso'");
  await evaluate("document.querySelector('#months').value='2026-10';document.querySelector('#months').dispatchEvent(new Event('change'))");
  assert.equal(await evaluate("document.querySelector('#cards').classList.contains('reader-active')"),false,'Hónapváltás visszaállítja a listát');
  assert.equal(await evaluate("document.querySelectorAll('.reader-tools').length"),1);
