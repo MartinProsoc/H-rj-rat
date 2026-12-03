@@ -22,7 +22,7 @@ export function httpUrl(value){
 export function cleanRights(v){
   if(!v||typeof v!=='object')return undefined;
   const license=typeof v.license==='string'&&Object.prototype.hasOwnProperty.call(IMAGE_LICENSES,v.license)?v.license:'';
-  return {license,sourceUrl:httpUrl(v.sourceUrl),licenseUrl:IMAGE_LICENSES[license]?.url||httpUrl(v.licenseUrl),changes:txt(v.changes,300),proof:txt(v.proof,1000),confirmed:v.confirmed===true};
+  return {license,sourceUrl:httpUrl(v.sourceUrl),licenseUrl:IMAGE_LICENSES[license]?.url||httpUrl(v.licenseUrl),changes:txt(v.changes,300),holder:txt(v.holder,300),proof:txt(v.proof,1000),confirmed:v.confirmed===true};
 }
 export function rightsReady(credit,r){
   if(!r||!r.confirmed||!Object.prototype.hasOwnProperty.call(IMAGE_LICENSES,r.license)||!credit?.trim())return false;
