@@ -80,6 +80,7 @@
 .explorer .reader-tools{margin:0}
 .explorer .reader-map{display:none}
 .explorer .reader-panel{margin:0}
+#explorerJourney .reader-panel{display:none}
 .explorer .reader-nav{max-width:270px;gap:8px}
 .explorer .reader-progress{flex-basis:100%}
 .explorer-page .btn,.explorer-page .social button,.explorer-page .cform button{border-radius:0}
