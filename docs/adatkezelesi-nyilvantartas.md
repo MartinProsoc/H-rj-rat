@@ -15,6 +15,8 @@
 | Képfelhasználás jogszerűségének igazolása | Jogosultak, szerzők, kapcsolattartók: név, forrásjelölés, engedély/kapcsolat adatai és szükséges igazoló dokumentum | Jogosult szerkesztők/admin, Cloudflare; szükség esetén jogszerű címzett | A felhasználás és esetleges jogi igény igazolásához szükséges ideig, rendszeres felülvizsgálat |
 | Adatvédelmi incidens dokumentálása és kezelése | Érintettek, bejelentők, közreműködők: az incidens tényei, érintetti/adatkategóriák és szükséges személyes adatok, következmények és intézkedések | Adminisztrátor, Cloudflare; szükség szerint NAIH, érintettek és egyéb jogszerű címzett | A GDPR 33. cikk (5) szerinti igazolási és jogi igényhez szükséges ideig, legalább éves szükségességi felülvizsgálat |
 
+| Fiókbiztonság és második faktor | Olvasók és munkatársak: titkosított TOTP-kulcs, helyreállítási kódok lenyomata, hitelesítési állapot, belépés ideje, általános eszközmegnevezés, próbálkozási számláló | Cloudflare, biztonsági szolgáltatási leveleknél Cloudflare/Resend; a saját munkameneteket a felhasználó látja | Kulcs és kódlenyomat fióktörlésig/cseréig/kikapcsolásig, egyszer használt kód azonnal törlődik; munkamenet törlése kijelentkezéskor/lejáratkor, számlálók és ideiglenes adatok napi takarítással |
+
 ## Adattovábbítás, technikai és szervezési intézkedések
 
 - Lehetséges EGT-n kívüli továbbítás a Cloudflare, Resend és a Google szolgáltatásain keresztül. Ellenőrizni kell az adott szerződő felet, feldolgozási szerződést, megfelelőségi határozat vagy általános szerződési feltételek alkalmazhatóságát, alfeldolgozókat, tényleges tárolási helyet és a továbbítási kockázatot. Ezek éles szerződései és konfigurációi nem voltak hozzáférhetők a dokumentum összeállításakor.
