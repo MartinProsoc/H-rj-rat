@@ -29,6 +29,7 @@ function select(id,focus,update){
   card.before(placeholder);state.placeholder=placeholder;state.card=card;
   card.hidden=false;card.classList.add('explorer-selected');$('explorerStoryBody').appendChild(card);
   $('explorerStory').hidden=false;
+  zoom(scale);
   var items=visible(),index=items.findIndex(function(item){return String(item.id)===String(s.id)});
   $('explorerProgress').textContent=(index<0?'Másik téma':(index+1)+' / '+items.length+' megálló')+(window.HJJourney&&HJJourney.isActive()?' · Vezetett utazás':'');
   $('explorerPrev').disabled=index<=0;$('explorerNext').disabled=index<0||index>=items.length-1;
@@ -42,6 +43,7 @@ function close(returnFocus){
   var target=opener&&opener.isConnected?opener:Array.from($('map').querySelectorAll('a.stn')).find(function(a){return a.getAttribute('href')==='#m-'+state.selected});
   if(window.HJJourney)HJJourney.reset();
   restore();state.selected=null;$('explorerStory').hidden=true;highlight();
+  zoom(scale);
   if(returnFocus!==false&&target)target.focus({preventScroll:true});
 }
 function filter(line){
@@ -56,7 +58,9 @@ function zoom(value){
   var map=$('map'),svg=map.querySelector('svg[role="group"]');
   if(svg){var vb=svg.viewBox.baseVal,aspect=vb.width/vb.height;
     var mobile=window.innerWidth<=1000;
-    var base=mobile?Math.min(map.clientWidth-16,(map.clientHeight-80)*aspect):Math.min(map.clientWidth,map.clientHeight*aspect);
+    var bounds=map.getBoundingClientRect(),width=Math.floor(bounds.width);
+    var base=mobile?Math.min(width-16,(Math.floor(bounds.height)-80)*aspect):width;
+    if(!mobile){if($('explorerStory').hidden)base=Math.min(base,(Math.floor(window.innerHeight*.8)-1)*aspect);map.style.setProperty('--map-height',Math.ceil(base/aspect)+'px')}
     svg.style.width=(scale*base)+'px';svg.style.height=(scale*base/aspect)+'px';
   }
   $('mapZoomReset').textContent=window.innerWidth<=1000&&scale===1?'Teljes térkép':Math.round(scale*100)+'%';$('mapZoomOut').disabled=scale===1;$('mapZoomIn').disabled=scale===3;

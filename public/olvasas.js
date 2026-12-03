@@ -83,7 +83,7 @@ function setup(id,ed,list,info){
   state={id:id,ed:ed,list:list,info:info,index:0,active:false,start:start,panel:panel,mini:mini,progress:progress,prev:prev,next:next};
   list.forEach(function(s){
     var b=button('Megosztókártya',function(){openShare(id,ed,s,info)},true);b.classList.add('share-card-btn');
-    b.setAttribute('aria-label','Megosztókártya: '+String(s.name).replace(/\n/g,' '));card(s).appendChild(b);
+    b.setAttribute('aria-label','Megosztókártya: '+String(s.name).replace(/\n/g,' '));(card(s).querySelector('.reader-actions')||card(s)).appendChild(b);
   });
 }
 
