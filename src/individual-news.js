@@ -107,6 +107,23 @@ export async function individualApi(req,env,path,{json,err,readJson,admin}){
     return new Response(new Uint8Array(row.jpeg),{headers:{'content-type':'image/jpeg','x-content-type-options':'nosniff','cache-control':'no-store'}});
   }
   if(!admin)return err(403,'Nincs jogosultságod.');
+  if(path===root+'/rights'&&method==='GET'){
+    const {results}=await db.prepare('SELECT id,draft,live FROM individual_news ORDER BY modified_at DESC,id DESC').all();
+    const images=[];
+    for(const row of results){
+      for(const [state,raw] of [['draft',row.draft],['live',row.live]]){
+        if(!raw||(state==='draft'&&row.live===row.draft))continue;
+        const n=JSON.parse(raw);
+        const add=(p,position)=>{if(!p.image)return;images.push({articleId:row.id,title:n.name,position,state,image:p.image,credit:p.credit||'',rights:p.rights||{},ready:rightsReady(p.credit,p.rights)});};
+        add({image:n.image,credit:n.imageCredit,rights:n.imageRights},'Borítókép');
+        for(const [i,b] of (n.blocks||[]).entries()){
+          if(b.type==='image')add(b,(i+1)+'. blokk');
+          if(b.type==='gallery')b.images.forEach((p,j)=>add(p,(i+1)+'. blokk / '+(j+1)+'. kép'));
+        }
+      }
+    }
+    return json({images});
+  }
   if(path===root&&method==='GET'){
     const {results}=await db.prepare('SELECT * FROM individual_news ORDER BY modified_at DESC,id DESC').all();
     return json({news:results.map(r=>unpack(r,true))});
