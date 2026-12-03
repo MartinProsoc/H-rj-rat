@@ -54,10 +54,10 @@ export async function teamApi(req,env,path,user,{json,err,readJson}){
   await db.prepare('DELETE FROM editorial_profiles WHERE user_id=?').bind(user.id).run();
   return json({ok:true});
  }
- if(!active(env,user))return err(403,'Csak aktív munkatársaknak.');
  const old=await db.prepare('SELECT public_id,name,photo,visible FROM editorial_profiles WHERE user_id=?').bind(user.id).first();
  const own=p=>({id:p?.public_id||'',name:p?.name||'',photo:p?.photo||'',visible:!!p?.visible});
  if(method==='GET')return json({profile:own(old)});
+ if(!active(env,user))return err(403,'Csak aktív munkatársaknak.');
  if(method!=='PUT')return err(405,'Ismeretlen művelet.');
  if(Number(req.headers.get('content-length'))>180000)return err(413,'Túl nagy profilkép.');
  const body=await readJson(req),name=nameOf(body?.name);
