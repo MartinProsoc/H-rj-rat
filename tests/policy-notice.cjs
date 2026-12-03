@@ -28,7 +28,7 @@ async function visit(storage, options = {}) {
         const docPath=path.includes('adatvedelem')?'/adatvedelem.html':'/feltetelek.html';
         const text=docPath+(options.change&&docPath.includes('feltetelek')?' updated':'');
         const digest=require('node:crypto').createHash('sha256').update(text).digest('hex');
-        return {ok:!options.failSummary,json:async()=>({dokumentumLenyomat:options.stale?'old':digest,valtozasok:options.items||[]})};
+        return {ok:!options.failSummary,json:async()=>({verzio:options.material&&docPath.includes('feltetelek')?'2':'1',revizio:options.change?'1.2':'1.1',dokumentumLenyomat:options.stale?'old':digest,valtozasok:options.items||[]})};
       }
       return {ok:!options.fail,text:async()=>path+(options.change&&path.includes('feltetelek')?' updated':'')};
     },
@@ -46,12 +46,13 @@ async function visit(storage, options = {}) {
   assert.equal(dialogs[0].children[2].children.length, 2);
   dialogs[0].close();
   assert.equal((await visit(storage)).length, 0);
-  dialogs = await visit(storage, { change: true });
+  assert.equal((await visit(storage, { change: true })).length, 0, 'Minor text edits must not trigger notices');
+  dialogs = await visit(storage, { change: true, material: true });
   assert.equal(dialogs.length, 1);
   assert.equal(dialogs[0].children[2].children.length, 1);
   assert.match(dialogs[0].children[0].textContent, /Változtak/);
   dialogs[0].close();
-  assert.equal((await visit(storage, { change: true })).length, 0);
+  assert.equal((await visit(storage, { change: true, material: true })).length, 0);
   assert.equal((await visit({}, { fail: true })).length, 0);
   assert.equal((await visit({}, { empty: true })).length, 0);
   assert.equal((await visit({}, { path: '/adatvedelem' })).length, 0);
@@ -62,6 +63,6 @@ async function visit(storage, options = {}) {
   assert.equal(dialogs[0].children[2].children[0].children[2].children[0].textContent,'Kézzel írt összefoglaló');
   assert.equal(dialogs[0].children[2].children[0].children[2].children[1].textContent,'<img src=x onerror=alert(1)>');
   assert.equal((await visit({}, { items:['Elavult'], stale:true }))[0].children[2].children[0].children.length,1);
-  assert.equal((await visit({}, { failSummary:true } )).length,1,'Missing summary must not suppress notice');
-  console.log('Policy notice: first visit, dismissal, changed version, unchanged version, legal pages and failure cases passed.');
+  assert.equal((await visit({}, { failSummary:true } )).length,0,'Missing manifest cannot establish a notification version');
+  console.log('Policy notice: first visit, dismissal, minor edit, material version, unchanged version, legal pages and failure cases passed.');
 })();
