@@ -2,7 +2,7 @@
 export const SECURITY_SCHEMA=[
  'CREATE TABLE IF NOT EXISTS account_mfa (user_id TEXT PRIMARY KEY, version TEXT NOT NULL, secret TEXT NOT NULL, last_step INTEGER NOT NULL)',
  'CREATE TABLE IF NOT EXISTS mfa_recovery (user_id TEXT NOT NULL, version TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(user_id,version,digest))',
- 'CREATE TABLE IF NOT EXISTS session_security (session_id TEXT PRIMARY KEY, public_id TEXT NOT NULL UNIQUE, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, verified_version TEXT, device TEXT NOT NULL, pending_secret TEXT)',
+ 'CREATE TABLE IF NOT EXISTS session_security (session_id TEXT PRIMARY KEY, public_id TEXT NOT NULL UNIQUE, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, verified_version TEXT, device TEXT NOT NULL, pending_secret TEXT, pending_version TEXT)',
  'CREATE INDEX IF NOT EXISTS session_security_user ON session_security(user_id)',
  'CREATE TABLE IF NOT EXISTS mfa_attempts (user_id TEXT PRIMARY KEY, window_start INTEGER NOT NULL, attempts INTEGER NOT NULL)'
 ];
@@ -83,7 +83,7 @@ async function consumeFactor(env,u,code,now){
 async function activate(db,u,version,required,now){
  const expiry=now+(required?STAFF_MS:READER_MS);
  // The session must still exist and the exact MFA version must still be active.
- const row=await db.prepare('UPDATE session_security SET verified_version=?,pending_secret=NULL WHERE session_id=? AND user_id=? AND EXISTS(SELECT 1 FROM sessions WHERE id=? AND expires_at>?) AND EXISTS(SELECT 1 FROM account_mfa WHERE user_id=? AND version=?) RETURNING session_id').bind(version,u.security_session,u.id,u.security_session,now,u.id,version).first();
+ const row=await db.prepare('UPDATE session_security SET verified_version=?,pending_secret=NULL,pending_version=NULL WHERE session_id=? AND user_id=? AND EXISTS(SELECT 1 FROM sessions WHERE id=? AND expires_at>?) AND EXISTS(SELECT 1 FROM account_mfa WHERE user_id=? AND version=?) RETURNING session_id').bind(version,u.security_session,u.id,u.security_session,now,u.id,version).first();
  if(!row)return null;
  const changed=await db.prepare('UPDATE sessions SET expires_at=? WHERE id=? AND user_id=? AND expires_at>? RETURNING id').bind(expiry,u.security_session,u.id,now).first();
  return changed?Math.floor((expiry-now)/1000):null;
@@ -96,21 +96,25 @@ export async function securityApi(req,env,path,u,{json,err,readJson,required,set
  if(path===root&&method==='GET')return json({enabled:!!u.mfa_version,required,verified:full,ready:keyReady(env),fresh,recoveryCount:full&&u.mfa_version?(await db.prepare('SELECT COUNT(*) AS n FROM mfa_recovery WHERE user_id=? AND version=?').bind(u.id,u.mfa_version).first()).n:null});
  if(!keyReady(env)&&path!==root+'/sessions'&&path!==root+'/revoke')return err(503,'A biztonsági titkosítás nincs beállítva. Kérd az üzemeltető segítségét.');
  if(path===root+'/setup'&&method==='POST'){
-  if(u.mfa_version)return err(409,'Már be van kapcsolva a kétlépcsős azonosítás.');
+  const body=await readJson(req);
   if(!fresh)return err(401,'A beállításhoz új belépés szükséges.');
-  let pending=u.pending_secret;
+  if(u.mfa_version&&(!full||body?.replace!==true))return err(409,'Már be van kapcsolva a kétlépcsős azonosítás.');
+  const previous=u.mfa_version||'';
+  let pending=u.pending_version===previous?u.pending_secret:null;
   if(!pending){
    const encrypted=await seal(env,u.id,random(20));
-   const row=await db.prepare('UPDATE session_security SET pending_secret=COALESCE(pending_secret,?) WHERE session_id=? AND user_id=? AND EXISTS(SELECT 1 FROM sessions WHERE id=? AND expires_at>?) AND NOT EXISTS(SELECT 1 FROM account_mfa WHERE user_id=?) RETURNING pending_secret').bind(encrypted,u.security_session,u.id,u.security_session,now,u.id).first();
+   const row=await db.prepare("UPDATE session_security SET pending_secret=CASE WHEN pending_version=? AND pending_secret IS NOT NULL THEN pending_secret ELSE ? END,pending_version=? WHERE session_id=? AND user_id=? AND EXISTS(SELECT 1 FROM sessions WHERE id=? AND expires_at>?) AND COALESCE((SELECT version FROM account_mfa WHERE user_id=?),'')=? RETURNING pending_secret").bind(previous,encrypted,previous,u.security_session,u.id,u.security_session,now,u.id,previous).first();
    if(!row)return err(409,'A beállítás megváltozott, lépj be újra.');
    pending=row.pending_secret;
   }
   const secret=base32(await unseal(env,u.id,pending));
-  const label=encodeURIComponent('Hírjárat:'+(u.email||u.id));
-  return json({secret,uri:'otpauth://totp/'+label+'?secret='+secret+'&issuer='+encodeURIComponent('Hírjárat')+'&algorithm=SHA1&digits=6&period=30'});
+  // A rövid, ASCII címke a helyben készülő, rögzített méretű QR-kódba is belefér.
+  const label='Hirjarat:'+u.id.slice(0,8);
+  return json({secret,uri:'otpauth://totp/'+label+'?secret='+secret+'&issuer=Hirjarat'});
  }
  if(path===root+'/confirm'&&method==='POST'){
-  if(u.mfa_version||!fresh||!u.pending_secret)return err(409,'Indítsd újra a beállítást.');
+  const previous=u.mfa_version||'';
+  if(!fresh||!u.pending_secret||u.pending_version!==previous||(previous&&!full))return err(409,'Indítsd újra a beállítást.');
   const body=await readJson(req),code=String(body?.code||'');
   const a=await attempt(db,u.id,now);if(!a)return err(429,'Túl sok próbálkozás. Próbáld újra öt perc múlva.');
   const step=await matchingStep(await unseal(env,u.id,u.pending_secret),code,now);
@@ -119,14 +123,17 @@ export async function securityApi(req,env,path,u,{json,err,readJson,required,set
   const hashes=await Promise.all(codes.map(c=>recoveryHash(u.id,version,normalizeRecovery(c))));
   try{
    await db.batch([
-    db.prepare('INSERT INTO account_mfa(user_id,version,secret,last_step) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM sessions WHERE id=? AND user_id=? AND expires_at>?)').bind(u.id,version,u.pending_secret,step,u.security_session,u.id,now),
+    ...(previous?[
+     db.prepare('UPDATE account_mfa SET version=?,secret=?,last_step=? WHERE user_id=? AND version=? AND EXISTS(SELECT 1 FROM sessions WHERE id=? AND user_id=? AND expires_at>?)').bind(version,u.pending_secret,step,u.id,previous,u.security_session,u.id,now),
+     db.prepare('DELETE FROM mfa_recovery WHERE user_id=? AND version=? AND EXISTS(SELECT 1 FROM account_mfa WHERE user_id=? AND version=?)').bind(u.id,previous,u.id,version)
+    ]:[db.prepare('INSERT INTO account_mfa(user_id,version,secret,last_step) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM sessions WHERE id=? AND user_id=? AND expires_at>?)').bind(u.id,version,u.pending_secret,step,u.security_session,u.id,now)]),
     ...hashes.map(h=>db.prepare('INSERT INTO mfa_recovery(user_id,version,digest) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM account_mfa WHERE user_id=? AND version=?)').bind(u.id,version,h,u.id,version)),
    ]);
   }catch{return err(409,'A beállítást közben módosították. Lépj be újra.')}
   const seconds=await activate(db,u,version,required,now);
   if(!seconds)return err(409,'A munkamenet megszűnt. Lépj be újra.');
   await db.batch([db.prepare('DELETE FROM sessions WHERE user_id=? AND id<>?').bind(u.id,u.security_session),db.prepare('DELETE FROM session_security WHERE user_id=? AND session_id<>?').bind(u.id,u.security_session)]);
-  await notice(u,'Kétlépcsős azonosítás bekapcsolva');
+  await notice(u,previous?'Hitelesítő alkalmazás lecserélve':required?'Kétlépcsős azonosítás bekapcsolva, új munkatársi belépés':'Kétlépcsős azonosítás bekapcsolva');
   return json({ok:true,codes},200,{'set-cookie':setCookie(seconds)});
  }
  if(path===root+'/verify'&&method==='POST'){
@@ -143,6 +150,23 @@ export async function securityApi(req,env,path,u,{json,err,readJson,required,set
   return json({ok:true},200,{'set-cookie':setCookie(seconds)});
  }
  if(!full)return err(403,'Előbb fejezd be a kétlépcsős azonosítást.');
+ if(path===root+'/recovery'&&method==='POST'){
+  if(!u.mfa_version||!fresh)return err(401,'Új belépés szükséges.');
+  const body=await readJson(req),code=String(body?.code||'');
+  if(!/^\d{6}$/.test(code))return err(400,'Hatjegyű hitelesítő kód szükséges.');
+  const a=await attempt(db,u.id,now);if(!a)return err(429,'Túl sok próbálkozás.');
+  const version=await consumeFactor(env,u,code,now);
+  if(!version){if(a.attempts===5)await notice(u,'Többszöri sikertelen kétlépcsős azonosítás');return err(400,'Hibás, lejárt vagy már felhasznált kód.')}
+  const codes=makeRecoveryCodes(),hashes=await Promise.all(codes.map(c=>recoveryHash(u.id,version,normalizeRecovery(c))));
+  await db.batch([
+   db.prepare('DELETE FROM mfa_recovery WHERE user_id=? AND version=? AND EXISTS(SELECT 1 FROM account_mfa WHERE user_id=? AND version=?)').bind(u.id,version,u.id,version),
+   ...hashes.map(h=>db.prepare('INSERT INTO mfa_recovery(user_id,version,digest) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM account_mfa WHERE user_id=? AND version=?)').bind(u.id,version,h,u.id,version))
+  ]);
+  const active=await db.prepare('SELECT version FROM account_mfa WHERE user_id=? AND version=?').bind(u.id,version).first();
+  if(!active)return err(409,'A beállítás megváltozott.');
+  await notice(u,'Új helyreállítási kódok generálva');
+  return json({ok:true,codes});
+ }
  if(path===root+'/disable'&&method==='POST'){
   if(required)return err(403,'Munkatársaknál kötelező a kétlépcsős azonosítás.');
   if(!u.mfa_version||!fresh)return err(401,'A kikapcsoláshoz friss belépés szükséges.');
