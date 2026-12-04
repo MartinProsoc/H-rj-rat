@@ -1,4 +1,4 @@
-import {ARTICLE_READS_SCHEMA, recordArticleRead} from '../src/article-reads.js';
+import {ARTICLE_READS_SCHEMA, DAILY_ARTICLE_READS_SCHEMA, recordArticleRead, recentArticleReads} from '../src/article-reads.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -63,6 +63,7 @@ test('inline and gallery images remain private until publication',async()=>{
   sql.exec('CREATE TABLE editor_images(id TEXT PRIMARY KEY,jpeg BLOB NOT NULL)');
   for(const x of INDIVIDUAL_SCHEMA)sql.exec(x);
   sql.exec(ARTICLE_READS_SCHEMA);
+  sql.exec(DAILY_ARTICLE_READS_SCHEMA);
   const b='b'.repeat(64),c='c'.repeat(64),d='d'.repeat(64);
   for(const id of [sample.image,b,c,d])sql.prepare('INSERT INTO editor_images VALUES (?,?)').run(id,new Uint8Array([255,216,255,217]));
   class Statement{
@@ -72,7 +73,11 @@ test('inline and gallery images remain private until publication',async()=>{
     async all(){return {results:sql.prepare(this.s).all(...this.args)}}
     async run(){return {meta:sql.prepare(this.s).run(...this.args)}}
   }
-  const env={DB:{prepare:s=>new Statement(s)}};
+  const env={DB:{prepare:s=>new Statement(s),batch:async statements=>{
+    const results=[];
+    for(const statement of statements)results.push(await statement.run());
+    return results;
+  }}};
   const root='/api/admin/individual-news';
   const request=(path,method,body,admin=true)=>individualApi({method},env,path,{admin,json:(data,status=200)=>({data,status}),err:(status,message)=>({status,message}),readJson:async()=>body});
   const getImage=id=>request('/api/news-image/'+id,'GET',null,false);
@@ -98,6 +103,7 @@ test('inline and gallery images remain private until publication',async()=>{
   assert.equal(n.reads,0);
   assert.deepEqual(await Promise.all([recordArticleRead(env,event),recordArticleRead(env,event)]),[200,200]);
   assert.equal((await request(root,'GET')).data.news.find(x=>x.id===n.id).reads,2);
+  assert.deepEqual((await recentArticleReads(env,7)).totals.map(row=>({...row})),[{...event,reads:2}]);
   assert.equal(Object.hasOwn((await request('/api/individual-news','GET',null,false)).data.news.find(x=>x.id===n.id),'reads'),false);
   for(const id of [sample.image,b,c])assert.equal((await getImage(id)).status,200);
   const draft={...data,blocks:[{type:'text',text:'Új cikk'},{type:'image',image:d,credit:'Fotós',rights:own}]};

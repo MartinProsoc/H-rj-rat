@@ -1,3 +1,4 @@
+import { cleanPredecessor, findNews, storyTimeline } from './news-discovery.js';
 import { publicationKey } from './news-publication.js';
 import { imagePath, newsImageIds, IMAGE_LICENSES, httpUrl } from './individual-news.js';
 // Public SEO views; only published editions supplied by loadMaps(env, false).
@@ -113,10 +114,89 @@ function articleDocument(maps,path,origin,publication=new Map(),{preview=false,i
 <title>${preview?'Előnézet · ':''}${esc(title)}</title>${preview||exportEnabled?'<meta name="robots" content="noindex,nofollow,noarchive">':`<meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(canonical)}">
 <meta property="og:type" content="article"><meta property="og:site_name" content="Hírjárat"><meta property="og:locale" content="hu_HU"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}">${shareImage?`<meta property="og:image" content="${esc(origin+shareImage)}">`: ''}<meta name="twitter:card" content="${shareImage?'summary_large_image':'summary'}">`}
 <link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/egyedi-hirek.css">${preview||exportEnabled?'':`<script type="application/ld+json">${json}</script>`}</head>
-<body>${exportEnabled?'<aside class="hj-preview-bar" aria-label="Szerkesztői Instagram-export"><div class="wrap"><div><strong>Instagram-kártya · Szerkesztői eszköz</strong><span>A közzétett cikk alapján készül.</span></div><a class="btn ghost" href="/szerkeszto?nezet=hirek">Vissza a szerkesztőbe</a></div></aside>':''}${preview?'<aside class="hj-preview-bar" aria-label="Szerkesztői előnézet"><div class="wrap"><div><strong>Olvasói szemmel · Privát előnézet</strong><span>A legutóbb mentett munkapéldány. Ez nem teszi közzé a cikket.</span></div><a class="btn ghost" href="/szerkeszto?nezet=hirek">Vissza a szerkesztőbe</a></div></aside>':''}<header class="top"><div class="wrap"><a class="brand" href="/"><span class="roundel" aria-hidden="true">H</span><b>Hírjárat</b></a><nav class="nav"><a href="/">Hírtérkép</a><a href="/archivum">Archívum</a><a href="/rolunk">Rólunk</a></nav></div></header>
-<main class="wrap page hj-article-page"><p class="eyebrow">Hírösszefoglaló · ${esc(monthLabel(ed))}</p><article class="card hj-article-card"><header class="hj-article-header"><h1>${esc(name)}</h1><p class="hj-byline">Szerző: ${bylineHtml}</p>${publicationTime(p?.published_at,'Közzétéve')}${modified&&(!published||p.modified_at>p.published_at)?publicationTime(p.modified_at,'Tartalmi módosítás'):''}${s.date?`<p class="date">Az esemény dátuma: ${esc(s.date)}</p>`:''}</header><div class="hj-article-content"${preview||exportEnabled?'':` data-read-edition="${esc(month)}" data-read-station="${esc(id)}"`}>${image?photoHtml({image:s.image,alt:s.imageAlt,caption:s.imageCaption,credit:s.imageCredit,rights:s.imageRights},name,true,preview):''}${blocksHtml(s,name,preview)}</div>${source?`<aside class="hj-article-source" aria-label="Forrás"><h2>Forrás</h2><p>${preview&&source.includes('[')?esc(source):sourceHtml(source,true)}</p></aside>`:''}<div class="hj-article-actions">${exportEnabled?`<button type="button" class="btn ghost" id="hj-instagram-open" data-author="${esc(author)}" data-date="${esc(exportDate)}" data-category="${esc(s.category||'Hírek')}" data-summary="${esc(exportSummary.length>480?exportSummary.slice(0,477)+'…':exportSummary)}" data-source="${esc(exportSource.slice(0,240))}" data-photo="${esc(exportPhoto)}" data-credit="${esc(exportPhoto?s.imageCredit:'')}">Instagram-kártya készítése</button>`:''}<a class="btn" href="${esc(mapUrl)}">${s.individual?'További egyedi hírek →':'Megnyitás a hírtérképen →'}</a></div></article>${related?`<section class="hj-related-section" aria-labelledby="hj-related-title"><p class="eyebrow">Olvass tovább</p><h2 id="hj-related-title">További hírek ebből a hónapból</h2><ul class="hj-related-list">${related}</ul></section>`:''}<div class="hj-archive-action"><a class="btn ghost" href="/archivum">Összes havi hír →</a></div></main>${exportEnabled?`<dialog id="hj-instagram-dialog" class="hj-instagram-dialog" aria-labelledby="hj-instagram-title"><div class="hj-instagram-head"><div><p class="eyebrow">Megosztás</p><h2 id="hj-instagram-title">Instagram-kártya</h2></div><button type="button" id="hj-instagram-close" class="btn ghost" aria-label="Bezárás">×</button></div><p class="hint">Közzétett hír · 4:5 képarány. Külső fotók nem kerülnek a kártyára.</p><label class="hj-instagram-option"${exportPhoto?'':' hidden'}><input id="hj-instagram-photo" type="checkbox"${exportPhoto?' checked':''}> Saját borítókép használata</label><img id="hj-instagram-preview" alt="Instagram-kártya előnézete" hidden><p id="hj-instagram-status" role="status"></p><div class="hj-instagram-actions"><a class="btn" id="hj-instagram-download" hidden download>PNG letöltése</a><button type="button" class="btn ghost" id="hj-instagram-share" hidden>Kép megosztása</button></div></dialog>`:''}
+<body>${exportEnabled?'<aside class="hj-preview-bar" aria-label="Szerkesztői Instagram-export"><div class="wrap"><div><strong>Instagram-kártya · Szerkesztői eszköz</strong><span>A közzétett cikk alapján készül.</span></div><a class="btn ghost" href="/szerkeszto?nezet=hirek">Vissza a szerkesztőbe</a></div></aside>':''}${preview?'<aside class="hj-preview-bar" aria-label="Szerkesztői előnézet"><div class="wrap"><div><strong>Olvasói szemmel · Privát előnézet</strong><span>A legutóbb mentett munkapéldány. Ez nem teszi közzé a cikket.</span></div><a class="btn ghost" href="/szerkeszto?nezet=hirek">Vissza a szerkesztőbe</a></div></aside>':''}<header class="top"><div class="wrap"><a class="brand" href="/"><span class="roundel" aria-hidden="true">H</span><b>Hírjárat</b></a><nav class="nav"><a href="/">Hírtérkép</a><a href="/kereses">Keresés</a><a href="/archivum">Archívum</a><a href="/rolunk">Rólunk</a></nav></div></header>
+<main class="wrap page hj-article-page"><p class="eyebrow">Hírösszefoglaló · ${esc(monthLabel(ed))}</p><article class="card hj-article-card"><header class="hj-article-header"><h1>${esc(name)}</h1><p class="hj-byline">Szerző: ${bylineHtml}</p>${publicationTime(p?.published_at,'Közzétéve')}${modified&&(!published||p.modified_at>p.published_at)?publicationTime(p.modified_at,'Tartalmi módosítás'):''}${s.date?`<p class="date">Az esemény dátuma: ${esc(s.date)}</p>`:''}</header><div class="hj-article-content"${preview||exportEnabled?'':` data-read-edition="${esc(month)}" data-read-station="${esc(id)}"`}>${image?photoHtml({image:s.image,alt:s.imageAlt,caption:s.imageCaption,credit:s.imageCredit,rights:s.imageRights},name,true,preview):''}${blocksHtml(s,name,preview)}</div>${source?`<aside class="hj-article-source" aria-label="Forrás"><h2>Forrás</h2><p>${preview&&source.includes('[')?esc(source):sourceHtml(source,true)}</p></aside>`:''}<div class="hj-article-actions">${exportEnabled?`<button type="button" class="btn ghost" id="hj-instagram-open" data-author="${esc(author)}" data-date="${esc(exportDate)}" data-category="${esc(s.category||'Hírek')}" data-summary="${esc(exportSummary.length>480?exportSummary.slice(0,477)+'…':exportSummary)}" data-source="${esc(exportSource.slice(0,240))}" data-photo="${esc(exportPhoto)}" data-credit="${esc(exportPhoto?s.imageCredit:'')}">Instagram-kártya készítése</button>`:''}<a class="btn" href="${esc(mapUrl)}">${s.individual?'További egyedi hírek →':'Megnyitás a hírtérképen →'}</a></div></article>${exportEnabled?'':timelineHtml(maps,month,id)}${related?`<section class="hj-related-section" aria-labelledby="hj-related-title"><p class="eyebrow">Olvass tovább</p><h2 id="hj-related-title">További hírek ebből a hónapból</h2><ul class="hj-related-list">${related}</ul></section>`:''}<div class="hj-archive-action"><a class="btn ghost" href="/archivum">Összes havi hír →</a></div></main>${exportEnabled?`<dialog id="hj-instagram-dialog" class="hj-instagram-dialog" aria-labelledby="hj-instagram-title"><div class="hj-instagram-head"><div><p class="eyebrow">Megosztás</p><h2 id="hj-instagram-title">Instagram-kártya</h2></div><button type="button" id="hj-instagram-close" class="btn ghost" aria-label="Bezárás">×</button></div><p class="hint">Közzétett hír · 4:5 képarány. Külső fotók nem kerülnek a kártyára.</p><label class="hj-instagram-option"${exportPhoto?'':' hidden'}><input id="hj-instagram-photo" type="checkbox"${exportPhoto?' checked':''}> Saját borítókép használata</label><img id="hj-instagram-preview" alt="Instagram-kártya előnézete" hidden><p id="hj-instagram-status" role="status"></p><div class="hj-instagram-actions"><a class="btn" id="hj-instagram-download" hidden download>PNG letöltése</a><button type="button" class="btn ghost" id="hj-instagram-share" hidden>Kép megosztása</button></div></dialog>`:''}
 <footer class="foot"><div class="wrap"><span>Hírjárat</span><span><a href="/rolunk#impresszum">Kapcsolat</a> · <a href="/adatvedelem">Adatvédelem</a> · <a href="/feltetelek">Feltételek</a> · <a href="/copyright">Szerzői jogok</a></span></div></footer>${preview||exportEnabled?'':'<script src="/article-reads.js" defer></script>'}${s.individual?'<script src="/cikk-galeria.js" defer></script>':''}${exportEnabled?'<script src="/cikk-instagram.js" defer></script>':''}</body></html>`};
 }
 
+function newsCatalog(maps) {
+  const catalog = [];
+  for (const [edition, map] of Object.entries(maps.editions || {})) {
+    if (!/^\d{4}-\d{2}$/.test(edition)) continue;
+    const topicNames = new Map();
+    for (const line of map.lines || []) {
+      for (const stop of line.stops || []) {
+        const station = String(stop);
+        if (!topicNames.has(station)) topicNames.set(station, []);
+        topicNames.get(station).push(oneLine(line.name));
+      }
+    }
+    for (const item of visibleStations(map)) {
+      const station = String(item.id ?? '');
+      if (!station || station === '.' || station === '..') continue;
+      const article = articlePath(edition, item);
+      if (item.individual && !article) continue;
+      catalog.push({
+        edition, station, individual: !!item.individual,
+        title: oneLine(item.name),
+        date: oneLine(item.date),
+        order: item.individual ? String(item.date || edition) : edition + '-' + String(day(item)).padStart(2, '0'),
+        topics: item.individual ? [oneLine(item.category)] : topicNames.get(station) || [],
+        text: oneLine(real(item.summary)),
+        url: item.individual ? article : '/?ho=' + edition + '#m-' + encodeURIComponent(station),
+        article, prev: cleanPredecessor(item.prev),
+      });
+    }
+  }
+  return catalog;
+}
+
+function timelineHtml(maps, edition, station) {
+  const items = storyTimeline(newsCatalog(maps), edition, station);
+  if (!items.length) return '';
+  const list = items.map((item) => {
+    const current = item.edition === edition && item.station === station;
+    return `<li${current ? ' class="hj-timeline-current"' : ''}>
+      <span class="hint">${esc(item.date || item.edition)}</span>
+      ${current ? `<strong aria-current="true">${esc(item.title)}</strong><span class="hint">Ezt olvasod</span>` : `<a href="${esc(item.article || item.url)}">${esc(item.title)}</a>`}
+    </li>`;
+  }).join('');
+  return `<section class="hj-timeline" aria-labelledby="hj-timeline-title">
+    <h2 id="hj-timeline-title">Mi történt azóta?</h2>
+    <ol>${list}</ol>
+  </section>`;
+}
+
+function searchDocument(maps, query, requestedPage) {
+  const q = String(query || '').trim().slice(0, 120);
+  const items = findNews(q ? newsCatalog(maps) : [], q);
+  const pages = Math.max(1, Math.ceil(items.length / 20));
+  const page = Math.min(pages, Math.max(1, Number.parseInt(requestedPage, 10) || 1));
+  const url = (target) => '/kereses?' + new URLSearchParams({ q, oldal: String(target) });
+  const list = items.slice((page - 1) * 20, page * 20).map((item) => {
+    const info = [item.individual ? 'Önálló hír' : 'Térképes hír', item.date || item.edition, ...item.topics].filter(Boolean).join(' · ');
+    const excerpt = item.text.length > 200 ? item.text.slice(0, 197).trimEnd() + '…' : item.text;
+    return `<li class="card hj-search-result">
+      <p class="hint">${esc(info)}</p>
+      <h2><a href="${esc(item.url)}">${esc(item.title)}</a></h2>
+      ${excerpt ? `<p>${esc(excerpt)}</p>` : ''}
+    </li>`;
+  }).join('');
+  return `<!doctype html>
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keresés · Hírjárat</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/egyedi-hirek.css"></head>
+<body><header class="top"><div class="wrap"><a class="brand" href="/"><span class="roundel" aria-hidden="true">H</span><b>Hírjárat</b></a><nav class="nav"><a href="/archivum">Archívum</a></nav></div></header>
+<main class="wrap page hj-search-page"><h1>Keresés a hírekben</h1>
+<form action="/kereses" method="get" role="search" class="hj-search-form">
+<label for="news-query">Téma, település vagy kulcsszó</label>
+<div><input id="news-query" name="q" type="search" value="${esc(q)}" maxlength="120" required><button class="btn" type="submit">Keresés</button></div>
+</form>
+${q ? `<p>${items.length ? items.length + ' találat' : 'Nincs találat erre a keresésre.'}</p>` : ''}
+${list ? `<ul class="hj-search-results">${list}</ul>` : ''}
+${pages > 1 ? `<nav class="hj-search-pages" aria-label="Találati oldalak">${page > 1 ? `<a class="btn ghost" rel="prev" href="${esc(url(page - 1))}">Előző</a>` : ''}<span>${page}. oldal / ${pages}</span>${page < pages ? `<a class="btn ghost" rel="next" href="${esc(url(page + 1))}">Következő</a>` : ''}</nav>` : ''}
+</main></body></html>`;
+}
+
 function archiveHtml(maps){return Object.entries(maps.editions||{}).sort(([a],[b])=>b.localeCompare(a)).filter(([m,e])=>/^\d{4}-\d{2}$/.test(m)&&visibleStations(e).length).map(([m,e])=>`<li class="card arch"><a class="archlink" href="${visibleStations(e).some(s=>!s.individual)?`/?ho=${m}`:'/?nezet=hirek'}"><h3>${esc(monthLabel(e))} hírei</h3></a><ul class="archstops">${visibleStations(e).sort((a,b)=>day(a)-day(b)).slice(0,5).map(s=>`<li><a href="${esc(articlePath(m,s)||`/?ho=${m}#m-${encodeURIComponent(s.id)}`)}">${esc(oneLine(s.name))}</a></li>`).join('')}</ul></li>`).join('');}
-export { articlePath, cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml };
+export { articlePath, cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml, newsCatalog, searchDocument };

@@ -36,7 +36,7 @@ function render(data,id,ids){
   ed.lines.forEach(function(l){var li=h('li');li.appendChild(codeChip(l));li.appendChild(document.createTextNode(l.name||''));lg.appendChild(li)});
   var cards=$('cards');cards.innerHTML='';
   if(!info){window.HJArticleReads?.track([]);return}
-  var summaries=[];
+  var summaries=[],followupCards=new Map();
   var list=Object.keys(info.st).map(function(k){return info.st[k]}).filter(function(s){return String(s.name||'').trim()});
   // Időrend: a dátum utolsó száma a nap (pl. "Okt. 21.")
   var day=function(s){var m=String(s.date||'').match(/(\d+)\.?\s*$/);return m?+m[1]:99};
@@ -58,6 +58,7 @@ function render(data,id,ids){
     }
     var src=real(s.source);if(src)c.appendChild(sourceLine(src));
     if(sum&&s.id!=null&&String(s.id)&&String(s.id)!=='.'&&String(s.id)!=='..'){var detail=h('a','more','A hír önálló oldala →');detail.href='/hirek/'+encodeURIComponent(id)+'/'+encodeURIComponent(s.id);var p=h('p');p.appendChild(detail);c.appendChild(p)}
+    followupCards.set(String(s.id),c);
     cards.appendChild(c);
   });
   HJReader.enhance(ed,id,list,info);
@@ -70,6 +71,19 @@ function render(data,id,ids){
   else $('follow').hidden=true;
   $('year').textContent=ed.year||new Date().getFullYear();
   showOthers(data,id,ids);
+  loadFollowups(id,followupCards);
+}
+
+function loadFollowups(edition,cards){
+  if(!window.HJ)return;
+  HJ.api('/api/news-followups?edition='+encodeURIComponent(edition)).then(function(result){
+    Object.entries(result.links||{}).forEach(function(pair){
+      var card=cards.get(pair[0]);
+      if(!card?.isConnected)return;
+      var p=h('p'),a=h('a','more','Mi történt azóta?');
+      a.href=pair[1];p.appendChild(a);card.appendChild(p);
+    });
+  }).catch(function(){});
 }
 
 // A térkép alatt a többi közzétett hónap (a legújabbak közül legfeljebb 3), a többi az Archívum oldalon.

@@ -1508,8 +1508,8 @@ function inspStation(){
 const s=selStation();
 if(!s)return '<section class="panel"><h2>Megálló</h2><p class="hint">Koppints egy megállóra a térképen a szerkesztéshez. Újat a vonal kártyáján vagy a térkép alatti gombbal adhatsz hozzá.</p></section>';
 const m=membership(S.ed)[s.id]||[];
-const others=editionIds().filter(id=>id!==S.ed.id);const pv=s.prev?s.prev.ed+'|'+s.prev.sid:'';let pvFound=false;
-const prevOpts=others.map(id=>{const e=S.editions[id];if(!e||!e.stations.length)return '';return '<optgroup label="'+esc(edLabel(id))+'">'+e.stations.map(x=>{const v=id+'|'+x.id;if(v===pv)pvFound=true;return '<option value="'+esc(v)+'"'+(v===pv?' selected':'')+'>'+esc(stLabel(x))+'</option>'}).join('')+'</optgroup>'}).join('');
+const others=editionIds();const pv=s.prev?s.prev.ed+'|'+s.prev.sid:'';let pvFound=false;
+const prevOpts=others.map(id=>{const e=S.editions[id];if(!e||!e.stations.length)return '';return '<optgroup label="'+esc(edLabel(id))+'">'+e.stations.filter(x=>id!==S.ed.id||x.id!==s.id).map(x=>{const v=id+'|'+x.id;if(v===pv)pvFound=true;return '<option value="'+esc(v)+'"'+(v===pv?' selected':'')+'>'+esc(stLabel(x))+'</option>'}).join('')+'</optgroup>'}).join('');
 return '<section class="panel" id="stPanel"><div class="phead"><h2>Megálló</h2><span class="coords" id="stCoords">x '+s.x+' · y '+s.y+'</span></div>'+
 (WEBSITE?'<p class="hint" id="articleReads" role="status">Olvasottság betöltése…</p>':'')+
 '<div class="draftbox'+(s.draft?' on':'')+'"><label class="chk"><input type="checkbox" id="st-draft" data-bind="st.draft" data-sid="'+s.id+'" data-rerender="1"'+(s.draft?' checked':'')+'> Félkész <span class="sub">(csak itt látszik, a képeken nem)</span></label>'+(s.draft?'<div class="field"><label for="st-draftnote">Mi hiányzik még?</label><input id="st-draftnote" data-bind="st.draftNote" data-sid="'+s.id+'" value="'+esc(s.draftNote)+'" placeholder="pl. forrást keresni, összefoglalót írni"></div>':'')+'</div>'+
@@ -1518,7 +1518,7 @@ return '<section class="panel" id="stPanel"><div class="phead"><h2>Megálló</h2
 '<div class="field"><span class="lbl">Vonalak</span><div class="chips">'+S.ed.lines.map(l=>'<label class="chk"><input type="checkbox" id="st-ln-'+l.id+'" data-member="1" data-sid="'+s.id+'" data-lid="'+l.id+'"'+(m.includes(l.id)?' checked':'')+'><span class="mini" style="--c:'+l.color+';--t:'+textOn(l.color)+'" data-lcode-of="'+l.id+'">'+esc(l.code)+'</span><span data-lname-of="'+l.id+'">'+esc(l.name)+'</span></label>').join('')+'</div>'+(m.length?'':'<p class="hint">Pipálj be legalább egy vonalat, hogy a megálló a vonalra kerüljön.</p>')+'</div>'+
 '<div class="field"><span class="lbl">Kanyar az előző megálló felől</span><div class="seg" role="group" aria-label="Kanyar">'+[['auto','Automatikus'],['straight','Előbb egyenes'],['diag','Előbb átlós']].map(o=>'<button data-act="bend" data-v="'+o[0]+'" aria-pressed="'+((s.bend||'auto')===o[0])+'">'+o[1]+'</button>').join('')+'</div></div>'+
 '<div class="chips"><label class="chk"><input type="checkbox" id="st-br" data-bind="st.breaking" data-sid="'+s.id+'"'+(s.breaking?' checked':'')+'> Rendkívüli megálló</label><label class="chk"><input type="checkbox" id="st-star" data-bind="st.star" data-sid="'+s.id+'"'+(s.star?' checked':'')+'> Kiemelt hír (évtérképre)</label></div>'+
-'<div class="field"><label for="st-prev">Mi lett vele? Egy korábbi megálló folytatása</label><select id="st-prev" data-prev="1" data-sid="'+s.id+'" style="width:100%"><option value="">Nem folytatás</option>'+prevOpts+(s.prev&&!pvFound?'<option value="'+esc(pv)+'" selected>'+esc((s.prev.date?s.prev.date+' · ':'')+s.prev.name)+'</option>':'')+'</select></div>'+
+'<div class="field"><label for="st-prev">Az ügy előzménye</label><select id="st-prev" data-prev="1" data-sid="'+s.id+'" style="width:100%"><option value="">Nem folytatás</option>'+prevOpts+(s.prev&&!pvFound?'<option value="'+esc(pv)+'" selected>'+esc((s.prev.date?s.prev.date+' · ':'')+s.prev.name)+'</option>':'')+'</select></div>'+
 '<div class="field"><label for="st-sum">Összefoglaló a vonal-diára</label><textarea id="st-sum" rows="3" data-bind="st.summary" data-sid="'+s.id+'">'+esc(s.summary)+'</textarea></div>'+
 '<div class="field"><label for="st-src">Forrás</label><input id="st-src" data-bind="st.source" data-sid="'+s.id+'" value="'+esc(s.source)+'"></div>'+imgCtl('st:'+s.id,s.img,'Kép a vonal-diára')+
 '<div class="field"><span class="lbl">Finom mozgatás</span><div class="row"><button class="iconbtn" data-act="nudge" data-dx="-10" data-dy="0" aria-label="Balra">'+ico('left')+'</button><button class="iconbtn" data-act="nudge" data-dx="0" data-dy="-10" aria-label="Fel">'+ico('up')+'</button><button class="iconbtn" data-act="nudge" data-dx="0" data-dy="10" aria-label="Le">'+ico('down')+'</button><button class="iconbtn" data-act="nudge" data-dx="10" data-dy="0" aria-label="Jobbra">'+ico('right')+'</button></div></div>'+
@@ -1644,6 +1644,22 @@ if(fid&&a&&'selectionStart' in a){try{ss=a.selectionStart;se=a.selectionEnd}catc
 box.innerHTML=inspHtml();
 const reads=box.querySelector('#articleReads');
 if(reads)showArticleReads(S.ed.id,S.stationId,reads);
+const predecessor=box.querySelector('#st-prev');
+if(WEBSITE&&predecessor&&window.HJNewsEditor)window.HJNewsEditor.catalog().then(news=>{
+  if(!predecessor.isConnected)return;
+  const selected=predecessor.value;
+  const group=document.createElement('optgroup');group.label='Önálló hírek';
+  const fallback=Array.from(predecessor.options).find(option=>option.value===selected&&option.parentElement===predecessor&&option.value);
+  for(const entry of news.filter(item=>item.individual).sort((a,b)=>b.edition.localeCompare(a.edition)||a.title.localeCompare(b.title,'hu'))){
+    const value=entry.edition+'|'+entry.station;
+    if(fallback?.value===value)fallback.remove();
+    const option=new Option(entry.edition+' · '+entry.title,value);
+    option.dataset.title=entry.title;option.dataset.date=entry.date;
+    group.append(option);
+  }
+  if(group.childElementCount)predecessor.append(group);
+  predecessor.value=selected;
+}).catch(()=>{});
 if(fid){const n=document.getElementById(fid);if(n){n.focus({preventScroll:true});if(ss!=null){try{n.setSelectionRange(ss,se)}catch(e){}}}}
 }
 function renderAll(){
@@ -1912,7 +1928,7 @@ if(el.dataset&&el.dataset.imgpick){const f=el.files&&el.files[0];const t=el.data
 if(el.dataset&&el.dataset.import){const f=el.files&&el.files[0];try{el.value=''}catch(_){}readBackup(f);return}
 if(el.id==='edSel'){switchEdition(el.value);return}
 if(el.dataset&&el.dataset.member){toggleMembership(el.dataset.sid,el.dataset.lid,el.checked);return}
-if(el.dataset&&el.dataset.prev){const s=stMap(S.ed)[el.dataset.sid];if(!s)return;pushUndo(true);if(!el.value)s.prev=null;else{const p=el.value.split('|');const e2=S.editions[p[0]];const x=e2&&e2.stations.find(z=>z.id===p[1]);s.prev=x?{ed:p[0],sid:x.id,name:stName(x),date:x.date}:s.prev}touch();return}
+if(el.dataset&&el.dataset.prev){const s=stMap(S.ed)[el.dataset.sid];if(!s)return;pushUndo(true);if(!el.value)s.prev=null;else{const ed=el.value.slice(0,7),sid=el.value.slice(8);const option=el.selectedOptions[0];const x=S.editions[ed]?.stations.find(z=>z.id===sid);if(option?.dataset.title)s.prev={ed,sid,name:option.dataset.title,date:option.dataset.date};else if(x)s.prev={ed,sid,name:stName(x),date:x.date}}touch();return}
 if(el.matches&&el.matches('[data-bind]')){if(el.type==='checkbox'||el.tagName==='SELECT')applyBind(el);else if(el.type==='color')renderInspector()}
 });
 $('#insp').addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.key)S.open[d.dataset.key]=d.open},true);
