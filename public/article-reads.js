@@ -31,6 +31,7 @@
       }
       const now = performance.now();
       const story = document.querySelector('#explorerStory:not([hidden])');
+      const expandedStory = story?.getAttribute('aria-modal') === 'true';
       for (const [element, since] of visible) {
         const rect = element.getBoundingClientRect();
         const inStory = story?.contains(element);
@@ -38,7 +39,7 @@
         const top = Math.max(bounds?.top ?? 0, 0);
         const bottom = Math.min(bounds?.bottom ?? innerHeight, innerHeight);
         const height = Math.min(rect.bottom, bottom) - Math.max(rect.top, top);
-        if ((story && !inStory) || !rect.height || bottom <= top ||
+        if ((expandedStory && !inStory) || !rect.height || bottom <= top ||
             height < Math.min(rect.height, bottom - top) / 2) {
           visible.set(element, null);
           continue;
