@@ -70,6 +70,23 @@ const PK='hirterkep-prefs',LK=WEBSITE?'hirjarat-web-editor':'hirterkep-local';
 const versions={};
 const published=new Set();
 const websiteConflicts=new Set();
+let articleReads=null;
+function showArticleReads(edition,station,output){
+  if(!articleReads||articleReads.edition!==edition||Date.now()-articleReads.started>30000){
+    const request={edition,started:Date.now()};
+    request.result=HJ.api('/api/admin/article-reads?edition='+encodeURIComponent(edition)).catch(()=>{
+      if(articleReads===request)articleReads=null;
+      return null;
+    });
+    articleReads=request;
+  }
+  articleReads.result.then(data=>{
+    if(!output.isConnected)return;
+    if(!data)output.textContent='Az olvasottsági adat most nem érhető el.';
+    else if(!Object.hasOwn(data.reads,station))output.textContent='Az olvasottság a közzétett összefoglalóknál mérhető.';
+    else output.textContent='Mért olvasások: '+data.reads[station].toLocaleString('hu-HU');
+  });
+}
 function prefLoad(){try{return JSON.parse(localStorage.getItem(PK)||'{}')||{}}catch(e){return {}}}
 function prefSave(){try{localStorage.setItem(PK,JSON.stringify({grid:S.grid,drag:S.drag,collide:S.collide,scale:S.scale,cur:S.curId}))}catch(e){}}
 function cacheLoad(){try{return JSON.parse(localStorage.getItem(LK)||'null')}catch(e){return null}}
@@ -1494,6 +1511,7 @@ const m=membership(S.ed)[s.id]||[];
 const others=editionIds().filter(id=>id!==S.ed.id);const pv=s.prev?s.prev.ed+'|'+s.prev.sid:'';let pvFound=false;
 const prevOpts=others.map(id=>{const e=S.editions[id];if(!e||!e.stations.length)return '';return '<optgroup label="'+esc(edLabel(id))+'">'+e.stations.map(x=>{const v=id+'|'+x.id;if(v===pv)pvFound=true;return '<option value="'+esc(v)+'"'+(v===pv?' selected':'')+'>'+esc(stLabel(x))+'</option>'}).join('')+'</optgroup>'}).join('');
 return '<section class="panel" id="stPanel"><div class="phead"><h2>Megálló</h2><span class="coords" id="stCoords">x '+s.x+' · y '+s.y+'</span></div>'+
+(WEBSITE?'<p class="hint" id="articleReads" role="status">Olvasottság betöltése…</p>':'')+
 '<div class="draftbox'+(s.draft?' on':'')+'"><label class="chk"><input type="checkbox" id="st-draft" data-bind="st.draft" data-sid="'+s.id+'" data-rerender="1"'+(s.draft?' checked':'')+'> Félkész <span class="sub">(csak itt látszik, a képeken nem)</span></label>'+(s.draft?'<div class="field"><label for="st-draftnote">Mi hiányzik még?</label><input id="st-draftnote" data-bind="st.draftNote" data-sid="'+s.id+'" value="'+esc(s.draftNote)+'" placeholder="pl. forrást keresni, összefoglalót írni"></div>':'')+'</div>'+
 '<div class="grid2"><div class="field"><label for="st-date">Dátum</label><input id="st-date" data-bind="st.date" data-sid="'+s.id+'" value="'+esc(s.date)+'" placeholder="Okt. 21."></div><div class="field"><label for="st-side">Felirat helye</label><select id="st-side" data-bind="st.side" data-sid="'+s.id+'" style="width:100%">'+sideOpts(s.side)+'</select></div></div>'+
 '<div class="field"><label for="st-name">Név <span class="sub">(Enter: új sor a térképen)</span></label><textarea id="st-name" rows="2" data-bind="st.name" data-sid="'+s.id+'">'+esc(s.name)+'</textarea></div>'+
@@ -1624,6 +1642,8 @@ function renderInspector(){
 const box=$('#insp');const a=document.activeElement;const fid=a&&box.contains(a)?a.id:null;let ss=null,se=null;
 if(fid&&a&&'selectionStart' in a){try{ss=a.selectionStart;se=a.selectionEnd}catch(e){}}
 box.innerHTML=inspHtml();
+const reads=box.querySelector('#articleReads');
+if(reads)showArticleReads(S.ed.id,S.stationId,reads);
 if(fid){const n=document.getElementById(fid);if(n){n.focus({preventScroll:true});if(ss!=null){try{n.setSelectionRange(ss,se)}catch(e){}}}}
 }
 function renderAll(){

@@ -182,8 +182,12 @@ export async function individualApi(req,env,path,{json,err,readJson,admin}){
     return json({images});
   }
   if(path===root&&method==='GET'){
-    const {results}=await db.prepare('SELECT * FROM individual_news ORDER BY modified_at DESC,id DESC').all();
-    return json({news:results.map(r=>unpack(r,true))});
+    const {results}=await db.prepare(
+      "SELECT n.*, COALESCE(r.reads,0) AS reads FROM individual_news n " +
+      "LEFT JOIN article_reads r ON r.edition=n.month AND r.station='egyedi-'||n.id " +
+      "ORDER BY n.modified_at DESC,n.id DESC"
+    ).all();
+    return json({news:results.map(r=>({...unpack(r,true),reads:r.live?r.reads:null}))});
   }
   const match=path.match(/^\/api\/admin\/individual-news\/([a-f0-9-]{36})$/);
   if(!(path===root&&method==='POST')&&!(match&&['PUT','DELETE'].includes(method)))return err(404,'Nincs ilyen végpont.');
@@ -223,7 +227,9 @@ export async function individualApi(req,env,path,{json,err,readJson,admin}){
   const r=old?await db.prepare('UPDATE individual_news SET draft=?,live=?,published_at=?,modified_at=?,revision=? WHERE id=? AND revision=?').bind(draft,live,pub,modified,rev,id,body.revision).run():
     await db.prepare('INSERT INTO individual_news (id,month,draft,live,published_at,modified_at,revision) VALUES (?,?,?,?,?,?,?)').bind(id,month,draft,live,pub,modified,rev).run();
   if(!r.meta.changes)return err(409,'A hírt közben módosították.');
-  return json({news:unpack({id,month,draft,live,published_at:pub,modified_at:modified,revision:rev},true)});
+  const reads=live?await db.prepare('SELECT reads FROM article_reads WHERE edition=? AND station=?').bind(month,'egyedi-'+id).first():null;
+  const news=unpack({id,month,draft,live,published_at:pub,modified_at:modified,revision:rev},true);
+  return json({news:{...news,reads:live?(reads?.reads??0):null}});
 }
 export function addIndividualToSeo(maps,publication,news){
   const editions={...maps.editions};

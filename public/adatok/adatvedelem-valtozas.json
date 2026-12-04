@@ -1,11 +1,11 @@
 {
-  "verzio": "2026-12-03.4",
+  "verzio": "2026-12-04.1",
   "hatalyos": "A felülvizsgált szöveg közzétételétől.",
   "valtozasok": [
-    "Az opcionális nyilvános munkatársi profil adatairól, a hozzájárulás visszavonásáról és a cikkek szerzői megjelöléséről adunk tájékoztatást."
+    "Leírtuk a sütimentes, cikkenkénti olvasottságmérést és az összesített darabszám tárolását."
   ],
-  "dokumentumLenyomat": "43a405f57bf457d144e22772d571e1836cb73e0c827f35c2f9390864917d783b",
-  "revizio": "2026-12-03.4",
+  "dokumentumLenyomat": "f946610e96ed4ae9fba528a95fe914ec9ff4af06954c32f258180eaa6c9950d4",
+  "revizio": "2026-12-04.1",
   "kategoria": "erdemi",
-  "megjegyzes": "Nyilvános munkatársi profil"
+  "megjegyzes": "Cikkenkénti összesített olvasottságmérés"
 }

@@ -1,3 +1,4 @@
+import {ARTICLE_READS_SCHEMA, recordArticleRead} from '../src/article-reads.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -61,6 +62,7 @@ test('inline and gallery images remain private until publication',async()=>{
   const sql=new DatabaseSync(':memory:');
   sql.exec('CREATE TABLE editor_images(id TEXT PRIMARY KEY,jpeg BLOB NOT NULL)');
   for(const x of INDIVIDUAL_SCHEMA)sql.exec(x);
+  sql.exec(ARTICLE_READS_SCHEMA);
   const b='b'.repeat(64),c='c'.repeat(64),d='d'.repeat(64);
   for(const id of [sample.image,b,c,d])sql.prepare('INSERT INTO editor_images VALUES (?,?)').run(id,new Uint8Array([255,216,255,217]));
   class Statement{
@@ -89,8 +91,14 @@ test('inline and gallery images remain private until publication',async()=>{
   const data={...sample,imageCredit:'Fotós',imageRights:own,blocks:[{type:'text',text:'Cikk'},{type:'image',image:b,credit:'Fotós',rights:own},{type:'gallery',images:[{image:c,credit:'Fotós',rights:own}]}]};
   let r=await request(root,'POST',{action:'draft',data});
   assert.equal(r.status,200);let n=r.data.news,path=root+'/'+n.id;
+  const event={edition:n.month,station:'egyedi-'+n.id};
+  assert.equal(await recordArticleRead(env,event),404);
   for(const id of [sample.image,b,c])assert.equal((await getImage(id)).status,404);
   r=await request(path,'PUT',{action:'publish',data,revision:n.revision});assert.equal(r.status,200);n=r.data.news;
+  assert.equal(n.reads,0);
+  assert.deepEqual(await Promise.all([recordArticleRead(env,event),recordArticleRead(env,event)]),[200,200]);
+  assert.equal((await request(root,'GET')).data.news.find(x=>x.id===n.id).reads,2);
+  assert.equal(Object.hasOwn((await request('/api/individual-news','GET',null,false)).data.news.find(x=>x.id===n.id),'reads'),false);
   for(const id of [sample.image,b,c])assert.equal((await getImage(id)).status,200);
   const draft={...data,blocks:[{type:'text',text:'Új cikk'},{type:'image',image:d,credit:'Fotós',rights:own}]};
   r=await request(path,'PUT',{action:'draft',data:draft,revision:n.revision});assert.equal(r.status,200);n=r.data.news;
@@ -99,6 +107,7 @@ test('inline and gallery images remain private until publication',async()=>{
   assert.equal((await getImage(d)).status,200);assert.equal((await getImage(c)).status,404);
   r=await request(path,'PUT',{action:'unpublish',data:draft,revision:n.revision});assert.equal(r.status,200);
   assert.equal((await getImage(d)).status,404);
+  assert.equal(await recordArticleRead(env,event),404);
   sql.close();
 });
 

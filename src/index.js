@@ -1,3 +1,4 @@
+import { ARTICLE_READS_SCHEMA, recordArticleRead, mapArticleReads } from './article-reads.js';
 import { receiveCspReport } from './csp-report.js';
 // Hírjárat szerver: fiókok (e-mail és Google), kommentek, mentett megállók, értesítő az új térképről.
 // A statikus oldalt a Cloudflare assets szolgálja ki; ide az /api/* kérések és a nyitóoldal jutnak,
@@ -95,6 +96,7 @@ const SCHEMA = [
   ...EDITOR_SCHEMA,
   ...NEWS_SCHEMA,
   ...INDIVIDUAL_SCHEMA,
+  ARTICLE_READS_SCHEMA,
   ...INCIDENT_SCHEMA,
   ...SECURITY_SCHEMA,
   ...ACCESS_SCHEMA,
@@ -419,6 +421,12 @@ async function api(req, env, url) {
   }
 
   await ensureSchema(env);
+  if (path === '/api/article-reads' && method === 'POST') {
+    const status = await recordArticleRead(env, await readJson(req), loadMaps);
+    if (status === 400) return err(400, 'Hiányzó hír.');
+    if (status === 404) return err(404, 'A hír nem található.');
+    return json({ ok: true });
+  }
   const ip = req.headers.get('cf-connecting-ip') || 'ismeretlen';
 
   // --- belépés e-maillel: egyszer használható link ---
@@ -701,6 +709,12 @@ async function api(req, env, url) {
       env.DB.prepare('DELETE FROM reports WHERE comment_id = ?').bind(+m[1]),
     ]);
     return json({ ok: true });
+  }
+
+  if (path === '/api/admin/article-reads' && method === 'GET') {
+    if (!canEdit(user,isAdmin(env,user))) return err(403, 'Nincs jogosultságod.');
+    const reads = await mapArticleReads(env, url.searchParams.get('edition'), loadMaps);
+    return reads ? json({ reads }) : err(400, 'Hiányzó kiadás.');
   }
 
   const instagramMatch=path.match(/^\/api\/admin\/individual-news\/([a-f0-9-]{36})\/instagram$/);
