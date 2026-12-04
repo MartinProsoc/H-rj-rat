@@ -1,4 +1,5 @@
-import { ARTICLE_READS_SCHEMA, recordArticleRead, mapArticleReads } from './article-reads.js';
+import { newsKey, storyTimeline } from './news-discovery.js';
+import { ARTICLE_READS_SCHEMA, DAILY_ARTICLE_READS_SCHEMA, recordArticleRead, mapArticleReads, recentArticleReads } from './article-reads.js';
 import { receiveCspReport } from './csp-report.js';
 // Hírjárat szerver: fiókok (e-mail és Google), kommentek, mentett megállók, értesítő az új térképről.
 // A statikus oldalt a Cloudflare assets szolgálja ki; ide az /api/* kérések és a nyitóoldal jutnak,
@@ -6,7 +7,7 @@ import { receiveCspReport } from './csp-report.js';
 
 import { checkComment, checkName } from './szuro.js';
 import { EDITOR_SCHEMA, editorApi } from './szerkeszto.js';
-import { cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml } from './seo.js';
+import { cardHtml, sitemapXml, newsSitemapXml, articleDocument, archiveHtml, newsCatalog, searchDocument } from './seo.js';
 import { NEWS_SCHEMA, loadNewsPublication } from './news-publication.js';
 import { INDIVIDUAL_SCHEMA, individualApi, listIndividual, addIndividualToSeo } from './individual-news.js';
 import { articlePreviewResponse, articleInstagramResponse } from './article-preview.js';
@@ -97,6 +98,7 @@ const SCHEMA = [
   ...NEWS_SCHEMA,
   ...INDIVIDUAL_SCHEMA,
   ARTICLE_READS_SCHEMA,
+  DAILY_ARTICLE_READS_SCHEMA,
   ...INCIDENT_SCHEMA,
   ...SECURITY_SCHEMA,
   ...ACCESS_SCHEMA,
@@ -427,6 +429,23 @@ async function api(req, env, url) {
     if (status === 404) return err(404, 'A hír nem található.');
     return json({ ok: true });
   }
+  if (path === '/api/news-followups' && method === 'GET') {
+    const edition = url.searchParams.get('edition');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(edition || '')) return err(400, 'Hiányzó kiadás.');
+    const catalog = await publishedNewsCatalog(env);
+    const links = Object.create(null);
+    const connected = catalog.filter((entry) => entry.prev);
+    for (const entry of catalog) {
+      if (entry.edition !== edition || entry.individual) continue;
+      if (!entry.prev && !connected.some(({ prev }) => prev.ed === edition && prev.sid === entry.station)) continue;
+      const timeline = storyTimeline(catalog, edition, entry.station);
+      const article = entry.article || timeline.find((item) => item.article)?.article;
+      if (timeline.length && article) {
+        links[entry.station] = article + '#hj-timeline-title';
+      }
+    }
+    return json({ links });
+  }
   const ip = req.headers.get('cf-connecting-ip') || 'ismeretlen';
 
   // --- belépés e-maillel: egyszer használható link ---
@@ -711,6 +730,26 @@ async function api(req, env, url) {
     return json({ ok: true });
   }
 
+  if (path === '/api/admin/news-catalog' && method === 'GET') {
+    if (!canEdit(user,isAdmin(env,user))) return err(403, 'Nincs jogosultságod.');
+    const news = (await publishedNewsCatalog(env)).map(({ edition, station, title, date, individual }) =>
+      ({ edition, station, title, date, individual }));
+    return json({ news });
+  }
+
+  if (path === '/api/admin/article-read-report' && method === 'GET') {
+    if (!canEdit(user,isAdmin(env,user))) return err(403, 'Nincs jogosultságod.');
+    const days = url.searchParams.get('nap') || '7';
+    if (!['7', '30'].includes(days)) return err(400, 'Válassz 7 vagy 30 napot.');
+    const [catalog, report] = await Promise.all([publishedNewsCatalog(env), recentArticleReads(env, Number(days))]);
+    const articles = new Map(catalog.map((entry) => [newsKey(entry.edition, entry.station), entry]));
+    const rows = report.totals.flatMap(({ edition, station, reads }) => {
+      const entry = articles.get(newsKey(edition, station));
+      return entry ? [{ title: entry.title, url: entry.article || entry.url, individual: entry.individual, reads }] : [];
+    }).sort((a, b) => b.reads - a.reads || a.title.localeCompare(b.title, 'hu'));
+    return json({ start: report.start, end: report.end, reads: rows.reduce((sum, row) => sum + row.reads, 0), rows: rows.slice(0, 30) });
+  }
+
   if (path === '/api/admin/article-reads' && method === 'GET') {
     if (!canEdit(user,isAdmin(env,user))) return err(403, 'Nincs jogosultságod.');
     const reads = await mapArticleReads(env, url.searchParams.get('edition'), loadMaps);
@@ -856,6 +895,16 @@ async function api(req, env, url) {
 
 // A tárolóban lévő adatok/terkep.json és a szerkesztőben mentett hónapok együtt; azonos hónapnál a szerkesztőé nyer.
 // A nyilvános oldal csak a közzétett hónapokat látja, a szerkesztő a piszkozatokat is.
+async function publicNewsMaps(env) {
+  if (env.DB) await ensureSchema(env);
+  const [maps, news] = await Promise.all([loadMaps(env, false), listIndividual(env)]);
+  return addIndividualToSeo(maps, new Map(), news);
+}
+
+async function publishedNewsCatalog(env) {
+  return newsCatalog(await publicNewsMaps(env));
+}
+
 async function loadMaps(env, withDrafts) {
   let base = { editions: {} };
   try {
@@ -1305,6 +1354,20 @@ export default {
       } catch (e) {
         console.error('editor access check failed', e && e.message);
         return err(500, 'Nem sikerült ellenőrizni a szerkesztői jogosultságot.');
+      }
+    }
+    if (url.pathname === '/kereses') {
+      try {
+        const query = url.searchParams.get('q');
+        const maps = query?.trim() ? await publicNewsMaps(env) : { editions: {} };
+        return new Response(searchDocument(maps, query, url.searchParams.get('oldal')), {
+          headers: { ...PAGE_HEADERS, 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex',
+            'content-security-policy': PAGE_HEADERS['content-security-policy'].replace("form-action 'none'", "form-action 'self'") },
+        });
+      } catch (error) {
+        console.error('news search failed', error && error.message);
+        return new Response('A keresés átmenetileg nem érhető el.', { status: 503,
+          headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '60' } });
       }
     }
     if (['/sitemap.xml', '/sitemap-news.xml'].includes(url.pathname) || url.pathname.startsWith('/hirek/') || ['/archivum', '/archivum.html'].includes(url.pathname)) {

@@ -88,11 +88,37 @@ async function load(){
   finally{busy=false}
 }
 search.addEventListener('input',draw);filter.addEventListener('change',draw);category.addEventListener('change',draw);
+let predecessorRequest=0;
+async function loadPredecessors(n){
+ const request=++predecessorRequest,select=$('hj-news-form').elements.predecessor,status=$('hj-predecessor-status');
+ const selected=n?.prev?JSON.stringify(n.prev):'';
+ select.replaceChildren(new Option('Nincs kiválasztva',''));
+ if(selected)select.add(new Option('Korábban kiválasztott előzmény',selected,true,true));
+ status.textContent='Előzmények betöltése…';
+ try{
+   const news=await HJNewsEditor.catalog();
+   if(request!==predecessorRequest)return;
+   const value=select.value;
+   select.replaceChildren(new Option('Nincs kiválasztva',''));
+   for(const entry of news.filter(x=>x.station!=='egyedi-'+n?.id).sort((a,b)=>b.edition.localeCompare(a.edition)||a.title.localeCompare(b.title,'hu'))){
+     select.add(new Option(entry.edition+' · '+entry.title,JSON.stringify({ed:entry.edition,sid:entry.station})));
+   }
+   if(value&&!Array.from(select.options).some(option=>option.value===value)){
+     select.add(new Option('Korábban kiválasztott előzmény (jelenleg nem elérhető)',value));
+   }
+   select.value=value;
+   status.textContent='';
+ }catch{
+   if(request===predecessorRequest)status.textContent='A közzétett hírek listája most nem érhető el.';
+ }
+}
 function open(n){
  if(!admin||busy)return;
  if(dirty&&!confirm('Elveted a nem mentett módosításokat?'))return;
  const form=$('hj-news-form'),f=form.elements;
  editing=n||null;dirty=false;form.reset();form.hidden=false;
+ $('hj-predecessor-panel').open=!!n?.prev;
+ loadPredecessors(n);
  for(const k of ['name','source','date','category','author','imageAlt','imageCredit','imageCaption'])f[k].value=n?.[k]||'';
  if(!n){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Budapest',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());f.date.value=['year','month','day'].map(k=>p.find(x=>x.type===k).value).join('-')}
  selectedAuthors=(n?.authorProfiles||[]).map(a=>({...a}));$('hj-author-note').textContent='';drawAuthors();
@@ -165,6 +191,7 @@ if(admin){
    if(action==='unpublish'&&!confirm('Elrejted ezt a hírt a nyilvános oldalról?'))return;
    if(!form.reportValidity())return;
    const data={};for(const k of ['name','source','date','category','author','imageAlt','imageCredit','imageCaption'])data[k]=f[k].value;
+   if(f.predecessor.value)data.prev=JSON.parse(f.predecessor.value);
    data.authorProfiles=selectedAuthors.filter(a=>authorNames(data.author).includes(a.name));
    data.name=data.name.replace(/[\r\n]+/g,' ');
    try{data.blocks=blockEditor.data()}catch(e){status.textContent=e.message;$('hj-block-status').textContent=e.message;return}
@@ -181,7 +208,7 @@ if(admin){
    }
    disable(true);status.textContent='Mentés…';
    try{const response=await HJ.api('/api/admin/individual-news'+(editing?'/'+editing.id:''),{method:editing?'PUT':'POST',body:{data,action,revision:editing?.revision}});
-     items=items.filter(n=>n.id!==response.news.id);items.unshift(response.news);editing=response.news;dirty=false;form.hidden=true;options();draw();
+     items=items.filter(n=>n.id!==response.news.id);items.unshift(response.news);editing=response.news;dirty=false;form.hidden=true;HJNewsEditor.refreshCatalog();options();draw();
      status.textContent=action==='publish'?'A hír közzétéve.':action==='unpublish'?'A hír elrejtve.':'Piszkozat elmentve.';
    }catch(e){status.textContent=e.message}finally{disable(false)}
  }
@@ -189,7 +216,7 @@ if(admin){
  $('hj-unpublish').addEventListener('click',()=>save('unpublish'));
  $('hj-delete').addEventListener('click',async()=>{
    if(!editing||busy||!confirm('Végleg törlöd ezt a hírt? A térképre korábban átvett másolata megmarad.'))return;disable(true);
-   try{await HJ.api('/api/admin/individual-news/'+editing.id,{method:'DELETE',body:{revision:editing.revision}});items=items.filter(n=>n.id!==editing.id);editing=null;dirty=false;form.hidden=true;options();draw();status.textContent='Hír törölve.'}
+   try{await HJ.api('/api/admin/individual-news/'+editing.id,{method:'DELETE',body:{revision:editing.revision}});items=items.filter(n=>n.id!==editing.id);editing=null;dirty=false;form.hidden=true;HJNewsEditor.refreshCatalog();options();draw();status.textContent='Hír törölve.'}
    catch(e){status.textContent=e.message}finally{disable(false)}
  });
 }
