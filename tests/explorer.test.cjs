@@ -214,7 +214,11 @@ let base;
          assert.equal(await evaluate("HJJourney.isActive() && !document.querySelector('#explorerStory').hidden && document.querySelector('#explorerStory').contains(document.activeElement)"),true,'A vezetett utazás valódi mobilos koppintással is elindul és a panelben tartja a fókuszt');
          for(let i=1;i<ids.length;i++)await click('#explorerNext');
          assert.equal(await evaluate("document.querySelector('#explorerNext').textContent==='Befejezés' && !document.querySelector('#explorerNext').disabled"),true,'A panelből az utolsó hír is elérhető és befejezhető');
-         await click('#explorerNext');assert.equal(await evaluate('HJJourney.isActive()'),false);
+         const lastStory=await evaluate("document.querySelector('#explorerStoryBody .card').id");
+         await swipe('#explorerStoryBody .story-summary',-110,5);
+         assert.equal(await evaluate('HJJourney.isActive()'),false,'Balra pöccintve az utolsó hírnél befejeződik a vezetett utazás');
+         assert.equal(await evaluate("document.querySelector('#explorerStoryBody .card').id"),lastStory,'A befejezés után az utolsó hír nyitva marad');
+         assert.equal(await evaluate("document.querySelector('#explorerNext').disabled"),true,'A befejezés után elérjük a hírsor végét');
        }
      }
      if(width>1000)await evaluate('scrollTo(0,0)');await screenshot(theme+'-'+width+'.png');
