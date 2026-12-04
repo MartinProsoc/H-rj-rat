@@ -274,3 +274,20 @@ test('Instagram export is private, published-only and uses live content instead 
  const unpublished=await articleInstagramResponse(env,id,{...options,allowed:true});
  assert.equal(unpublished.status,404);
 });
+
+test('article byline links each attached public author and keeps unlinked names readable',()=>{
+ const id='12345678-1234-1234-1234-123456789012';
+ const otherId='12345678-1234-1234-1234-123456789013';
+ const publication=new Map();
+ const article={...sample,id,month:'2026-12',author:'Teszt <Név>, Másik Szerző, Szabadon megadott név',
+   authorProfiles:[{id,name:'Teszt <Név>'},{id:otherId,name:'Másik Szerző'}]};
+ const maps=addIndividualToSeo({editions:{}},publication,[article]);
+ const path='/hirek/2026-12/egyedi-'+id;
+ const html=articleDocument(maps,path,'https://hirjarat.hu',publication).html;
+ assert.ok(html.includes('<a rel="author" href="/szerkesztoseg?tag='+id+'">Teszt &lt;Név&gt;</a>'));
+ assert.ok(html.includes('<a rel="author" href="/szerkesztoseg?tag='+otherId+'">Másik Szerző</a>'));
+ assert.ok(html.includes('<strong>Szabadon megadott név</strong>'));
+ assert.ok(html.includes('"url":"https://hirjarat.hu/szerkesztoseg?tag='+id+'"'));
+ const preview=articleDocument(maps,path,'https://hirjarat.hu',publication,{preview:true}).html;
+ assert.doesNotMatch(preview,/rel="author"/);
+});

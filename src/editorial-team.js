@@ -46,7 +46,16 @@ export async function teamApi(req,env,path,user,{json,err,readJson}){
    return new Response(Uint8Array.from(atob(p.photo.split(',')[1]),c=>c.charCodeAt(0)),{headers:{'content-type':'image/jpeg','cache-control':'private, no-store','x-content-type-options':'nosniff'}});
   }
   const {results}=await db.prepare("SELECT id,month,live,published_at FROM individual_news WHERE live IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(live,'$.authorProfiles') a WHERE json_extract(a.value,'$.id')=?) ORDER BY published_at DESC,id DESC").bind(id).all();
-  return json({profile:publicRow(env,row),articles:results.map(r=>{const n=JSON.parse(r.live);return {id:r.id,month:r.month,name:n.name,date:n.date}})});
+  const articles=results.map(r=>{
+   const n=JSON.parse(r.live);
+   const summary=typeof n.summary==='string'?nameOf(n.summary):'';
+   const excerpt=summary.length>200?summary.slice(0,201).replace(/\s+\S*$/,'').slice(0,200)+'…':summary;
+   return {
+    id:r.id,month:r.month,name:n.name,date:n.date,publishedAt:r.published_at,
+    category:n.category||'',excerpt,image:/^[a-f0-9]{64}$/.test(n.image||'')?n.image:''
+   };
+  });
+  return json({profile:publicRow(env,row),articles});
  }
  if(path!=='/api/me/editorial-profile')return err(404,'Nincs ilyen végpont.');
  if(!user)return err(401,'Lépj be a fiókodba.');

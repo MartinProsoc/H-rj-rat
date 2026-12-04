@@ -1297,7 +1297,7 @@ export default {
       try {
         const mapData = await loadMaps(env, false);
         const publication = await loadNewsPublication(env);
-        const maps = addIndividualToSeo(mapData, publication, await listIndividual(env));
+        const maps = addIndividualToSeo(mapData, publication, await listIndividual(env,{publicAuthors:url.pathname.startsWith('/hirek/')}));
         const origin = (env.SITE_URL || 'https://hirjarat.hu').replace(/\/$/, '');
         if (url.pathname === '/sitemap.xml') return new Response(sitemapXml(maps, origin), {
           headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' },

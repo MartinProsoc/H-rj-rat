@@ -1,4 +1,4 @@
-import { cleanAuthorProfiles, verifyAuthorProfiles } from './editorial-team.js';
+import { cleanAuthorProfiles, listTeam, verifyAuthorProfiles } from './editorial-team.js';
 import { publicationKey } from './news-publication.js';
 export const INDIVIDUAL_SCHEMA=[
   'CREATE TABLE IF NOT EXISTS individual_news (id TEXT PRIMARY KEY, month TEXT NOT NULL, draft TEXT NOT NULL, live TEXT, published_at INTEGER, modified_at INTEGER, revision TEXT NOT NULL)',
@@ -107,14 +107,26 @@ export async function loadIndividualDraft(env,id){
   if(!row)return null;
   return {...publicNews(JSON.parse(row.draft)),id:row.id,month:row.month,publishedAt:row.published_at,modifiedAt:row.modified_at};
 }
-export async function listIndividual(env){
+export async function listIndividual(env,{publicAuthors=false}={}){
   if(!env.DB)return [];
   const {results}=await env.DB.prepare('SELECT * FROM individual_news WHERE live IS NOT NULL ORDER BY published_at DESC,id DESC').all();
-  return results.map(r=>unpack(r));
+  const articles=results.map(r=>unpack(r));
+  if(!publicAuthors||!articles.some(n=>n.authorProfiles?.length))return articles;
+  let publicIds;
+  try{
+    publicIds=new Set((await listTeam(env)).map(p=>p.id));
+  }catch{
+    // Keep published articles readable when the directory is unavailable.
+    publicIds=new Set();
+  }
+  for(const n of articles){
+    if(n.authorProfiles)n.authorProfiles=cleanAuthorProfiles(n.authorProfiles).filter(p=>publicIds.has(p.id));
+  }
+  return articles;
 }
 export async function individualApi(req,env,path,{json,err,readJson,admin}){
   const db=env.DB, method=req.method,root='/api/admin/individual-news';
-  if(path==='/api/individual-news'&&method==='GET')return json({news:await listIndividual(env)},200,{'cache-control':'no-cache'});
+  if(path==='/api/individual-news'&&method==='GET')return json({news:await listIndividual(env,{publicAuthors:true})},200,{'cache-control':'no-cache'});
   const image=path.match(/^\/api\/news-image\/([a-f0-9]{64})$/);
   if(image&&method==='GET'){
     const row=await db.prepare("SELECT jpeg FROM editor_images WHERE id=? AND EXISTS (SELECT 1 FROM individual_news WHERE live IS NOT NULL AND (json_extract(live,'$.image')=? OR EXISTS (SELECT 1 FROM json_tree(live,'$.blocks') j WHERE j.key='image' AND j.type='text' AND j.value=?)))").bind(image[1],image[1],image[1]).first();

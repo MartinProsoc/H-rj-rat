@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {TEAM_SCHEMA,teamApi,listTeam,verifyAuthorProfiles,cleanAuthorProfiles} from '../src/editorial-team.js';
 import {ACCESS_SCHEMA} from '../src/account-access.js';
-import {INDIVIDUAL_SCHEMA,cleanNews} from '../src/individual-news.js';
+import {INDIVIDUAL_SCHEMA,cleanNews,listIndividual} from '../src/individual-news.js';
 test('public team reflects roles, consent, suspension, removal and published articles only',async()=>{
  const sql=new DatabaseSync(':memory:');
  sql.exec('CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT,name TEXT)');
@@ -29,7 +29,7 @@ test('public team reflects roles, consent, suspension, removal and published art
  result=await call('/api/me/editorial-profile','PUT',user,{name:'Nyilvános álnév',visible:true,photo:''});
  assert.equal(result.data.profile.id,id);
  assert.deepEqual(await listTeam(env),[{id,name:'Nyilvános álnév',role:'editor',photo:''}]);
- const profile={id,name:'Nyilvános álnév'},n=cleanNews({name:'Cím',summary:'Szöveg',source:'Forrás',date:'2026-12-03',author:profile.name,authorProfiles:[profile]});
+ const profile={id,name:'Nyilvános álnév'},n=cleanNews({name:'Cím',summary:'Szöveg',category:'Belföld',image:'a'.repeat(64),source:'Forrás',date:'2026-12-03',author:profile.name,authorProfiles:[profile]});
  assert.deepEqual(n.authorProfiles,[profile]);
  assert.equal(await verifyAuthorProfiles(env,[profile],[],profile.name),true);
  assert.equal(await verifyAuthorProfiles(env,[{...profile,name:'Más'}],[],'Más'),false);
@@ -38,12 +38,16 @@ test('public team reflects roles, consent, suspension, removal and published art
  sql.prepare('INSERT INTO individual_news VALUES (?,?,?,?,?,?,?)').run('one','2026-12',JSON.stringify(n),JSON.stringify(n),1000,1000,'r');
  sql.prepare('INSERT INTO individual_news VALUES (?,?,?,?,?,?,?)').run('draft','2026-12',JSON.stringify(n),null,null,1000,'r');
  let detail=await call('/api/team/'+id,'GET',null);
- assert.deepEqual(detail.data.articles.map(a=>a.id),['one']);
+ assert.deepEqual(detail.data.articles,[{id:'one',month:'2026-12',name:'Cím',date:'2026-12-03',publishedAt:1000,category:'Belföld',excerpt:'Szöveg',image:'a'.repeat(64)}]);
+ assert.deepEqual((await listIndividual(env,{publicAuthors:true}))[0].authorProfiles,[profile]);
  assert.ok(!JSON.stringify(detail).includes('private@example.test'));
  assert.ok(!JSON.stringify(detail).includes('PRIVATE NAME'));
  sql.prepare("UPDATE account_access SET role='reader' WHERE user_id='editor'").run();
  assert.deepEqual(await listTeam(env),[]);
  assert.equal((await call('/api/team/'+id,'GET',null)).status,404);
+ const [article]=await listIndividual(env,{publicAuthors:true});
+ assert.equal(article.author,profile.name);
+ assert.deepEqual(article.authorProfiles,[]);
  assert.equal((await call('/api/team/'+id+'/photo','GET',null)).status,404);
  assert.equal(await verifyAuthorProfiles(env,[profile],[profile],profile.name),true);
  assert.equal(await verifyAuthorProfiles(env,[profile],[],profile.name),false);
