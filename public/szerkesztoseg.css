@@ -114,3 +114,27 @@
 }
 
 #teamStatus:empty,.hj-team-grid:empty{display:none}
+
+@media (prefers-reduced-motion:no-preference){
+  @keyframes hj-team-enter{
+    from{opacity:0;transform:translateY(8px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+
+  .hj-team-profile,
+  .hj-team-publications-head,
+  .hj-team-empty,
+  .hj-team-grid>li,
+  .hj-team-articles>li{
+    animation:hj-team-enter 210ms cubic-bezier(.2,.7,.25,1) var(--hj-team-entry-delay,0ms) backwards;
+  }
+
+  .hj-team-publications-head{--hj-team-entry-delay:32ms}
+  .hj-team-empty,
+  .hj-team-grid>li:first-child,
+  .hj-team-articles>li:first-child{--hj-team-entry-delay:56ms}
+  .hj-team-grid>li:nth-child(2),
+  .hj-team-articles>li:nth-child(2){--hj-team-entry-delay:82ms}
+  .hj-team-grid>li:nth-child(n+3),
+  .hj-team-articles>li:nth-child(n+3){--hj-team-entry-delay:108ms}
+}
