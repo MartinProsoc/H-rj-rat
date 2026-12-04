@@ -25,15 +25,21 @@
     const timer = setInterval(() => {
       if (!visible.size) return;
       if (document.visibilityState !== 'visible' ||
-          document.querySelector('dialog[open], #zoom:not([hidden]), [aria-modal="true"]:not([hidden])')) {
+          document.querySelector('dialog[open], #zoom:not([hidden])')) {
         reset();
         return;
       }
       const now = performance.now();
+      const story = document.querySelector('#explorerStory:not([hidden])');
       for (const [element, since] of visible) {
         const rect = element.getBoundingClientRect();
-        const height = Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0);
-        if (!rect.height || height < Math.min(rect.height, innerHeight) / 2) {
+        const inStory = story?.contains(element);
+        const bounds = inStory ? document.getElementById('explorerStoryBody').getBoundingClientRect() : null;
+        const top = Math.max(bounds?.top ?? 0, 0);
+        const bottom = Math.min(bounds?.bottom ?? innerHeight, innerHeight);
+        const height = Math.min(rect.bottom, bottom) - Math.max(rect.top, top);
+        if ((story && !inStory) || !rect.height || bottom <= top ||
+            height < Math.min(rect.height, bottom - top) / 2) {
           visible.set(element, null);
           continue;
         }
