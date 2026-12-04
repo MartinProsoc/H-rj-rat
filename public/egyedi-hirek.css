@@ -23,6 +23,23 @@
 .hj-news-category{border:1px solid var(--rule);border-radius:999px;padding:3px 9px}
 .hj-news-card .hj-excerpt{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted)}
 .hj-news-card .hj-more{font-weight:700;color:var(--accent);text-decoration:none}
+
+/* Stretch the title link across the card while keeping the author links above it. */
+.hj-news-card-public{position:relative;isolation:isolate}
+.hj-news-card-link::after{content:"";position:absolute;inset:0;z-index:1}
+.hj-news-card-public .hj-byline a{position:relative;z-index:2}
+.hj-news-card-public:focus-within{border-color:var(--accent)}
+@media (hover:hover) and (pointer:fine){
+  .hj-news-card-public:hover{
+    border-color:var(--accent);
+    box-shadow:0 10px 24px rgba(0,0,0,.14);
+  }
+  .hj-news-card-public:hover .hj-more{text-decoration:underline;text-underline-offset:.18em}
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .hj-news-card-public{transition:transform 150ms ease-out,border-color 150ms ease-out,box-shadow 150ms ease-out}
+  .hj-news-card-public:hover{transform:scale(1.015)}
+}
 .hj-news-empty{padding:25px;border:1px dashed var(--rule);border-radius:14px;color:var(--muted)}
 .hj-news-search{max-width:340px;margin-bottom:14px}
 .hj-news-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
