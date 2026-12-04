@@ -129,7 +129,7 @@
   .sheet-expanded #explorerStoryBody{flex:1}
   .explorer-story.sheet-dragging{max-height:100dvh;transition:none;animation:none}
   .sheet-dragging .explorer-story-head,.sheet-dragging .sheet-handle{cursor:grabbing}
-  #explorerStoryBody{overflow:auto;overscroll-behavior:contain;padding:8px 0}
+  #explorerStoryBody{overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;padding:8px 0}
   .explorer-story .card h3{font-size:32px}
   .explorer-story .card .story-summary{font-size:17px;line-height:1.6}
   .explorer-story-nav{padding:8px 0;margin-top:0}
