@@ -40,6 +40,7 @@ function draw(){
     if(n.category)meta.append(make('span','hj-news-category',n.category));
     meta.append(make('span',null,date(n)));
     if(admin)meta.append(make('span',null,n.published?(n.changed?'Élő · módosított piszkozat':'Közzétéve'):'Piszkozat'));
+    if(admin&&n.published&&Number.isInteger(n.reads))meta.append(make('span',null,'Mért olvasások: '+n.reads.toLocaleString('hu-HU')));
     const title=make('h3');
     if(admin)title.textContent=n.name;
     else{

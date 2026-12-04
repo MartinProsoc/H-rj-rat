@@ -35,7 +35,8 @@ function render(data,id,ids){
   var lg=$('legend');lg.innerHTML='';
   ed.lines.forEach(function(l){var li=h('li');li.appendChild(codeChip(l));li.appendChild(document.createTextNode(l.name||''));lg.appendChild(li)});
   var cards=$('cards');cards.innerHTML='';
-  if(!info)return;
+  if(!info){window.HJArticleReads?.track([]);return}
+  var summaries=[];
   var list=Object.keys(info.st).map(function(k){return info.st[k]}).filter(function(s){return String(s.name||'').trim()});
   // Időrend: a dátum utolsó száma a nap (pl. "Okt. 21.")
   var day=function(s){var m=String(s.date||'').match(/(\d+)\.?\s*$/);return m?+m[1]:99};
@@ -48,7 +49,13 @@ function render(data,id,ids){
     c.appendChild(t);
     var ls=h('div','lines');(info.mem[s.id]||[]).forEach(function(lid){var l=info.lm[lid];var chip=codeChip(l);chip.title=l.name;var tag=h('span','line-tag');tag.append(chip,h('span','line-name',l.name));ls.appendChild(tag)});
     if(ls.childNodes.length)c.appendChild(ls);
-    var sum=real(s.summary);if(sum)c.appendChild(h('p','story-summary',sum));
+    var sum=real(s.summary);
+    if(sum){
+      var summary=h('p','story-summary',sum);
+      summary.dataset.readEdition=id;
+      summary.dataset.readStation=s.id;
+      summaries.push(summary);c.appendChild(summary);
+    }
     var src=real(s.source);if(src)c.appendChild(sourceLine(src));
     if(sum&&s.id!=null&&String(s.id)&&String(s.id)!=='.'&&String(s.id)!=='..'){var detail=h('a','more','A hír önálló oldala →');detail.href='/hirek/'+encodeURIComponent(id)+'/'+encodeURIComponent(s.id);var p=h('p');p.appendChild(detail);c.appendChild(p)}
     cards.appendChild(c);
@@ -56,6 +63,7 @@ function render(data,id,ids){
   HJReader.enhance(ed,id,list,info);
   if(window.HJJourney)HJJourney.setup(id,ed,list,info);
   if(window.HJExplorer)HJExplorer.setup(id,ed,list,info);
+  window.HJArticleReads?.track(summaries);
   loadSocial(id,list);
   var handle=(real(ed.handle)||'hirjarat.hu').replace(/^@/,'');
   if(handle&&/^[A-Za-z0-9._]+$/.test(handle)){$('follow').hidden=false;$('followLink').href='https://www.instagram.com/'+handle+'/';$('followLink').textContent='Kövess: @'+handle}
