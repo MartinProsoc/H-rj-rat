@@ -42,7 +42,19 @@ function draw(){
     if(admin)meta.append(make('span',null,n.published?(n.changed?'Élő · módosított piszkozat':'Közzétéve'):'Piszkozat'));
     const title=make('h3');
     if(admin)title.textContent=n.name;else{const a=make('a',null,n.name);a.href=path(n);title.append(a)}
-    b.append(meta,title,make('p','hj-byline','Szerző: '+(n.author||'Hírjárat')),make('p','hj-excerpt',n.summary));
+    const byline=make('p','hj-byline','Szerző: ');
+    if(admin)byline.append(n.author||'Hírjárat');
+    else{
+      const names=authorNames(n.author||'Hírjárat');
+      for(const [index,name] of names.entries()){
+        if(index)byline.append(', ');
+        const matches=(n.authorProfiles||[]).filter(p=>p.name===name);
+        const href=matches.length===1?'/szerkesztoseg?tag='+encodeURIComponent(matches[0].id):names.length===1&&name==='Hírjárat'?'/szerkesztoseg':'';
+        if(href){const link=make('a',null,name);link.href=href;byline.append(link)}
+        else byline.append(name);
+      }
+    }
+    b.append(meta,title,byline,make('p','hj-excerpt',n.summary));
     if(admin){const row=make('div','hj-news-actions');row.append(button('Szerkesztés',()=>open(n)));const preview=make('a','btnlike','Olvasói szemmel');preview.href='/api/admin/individual-news/'+encodeURIComponent(n.id)+'/preview';preview.target='_blank';preview.rel='noopener noreferrer';row.append(preview);if(n.published){const a=make('a','btnlike','Élő hír');a.href=path(n);a.target='_blank';a.rel='noopener';row.append(a);const ig=make('a','btnlike','Instagram-kártya');ig.href='/api/admin/individual-news/'+encodeURIComponent(n.id)+'/instagram#instagram';ig.target='_blank';ig.rel='noopener';row.append(ig)}b.append(row)}
     else{const a=make('a','hj-more','Tovább olvasom →');a.href=path(n);b.append(a)}
     c.append(b);grid.append(c);
