@@ -207,6 +207,10 @@ if(admin){
    try{data.blocks=blockEditor.data()}catch(e){saveStatus.textContent=e.message;return}
    data.image=picture;if(picture)data.imageRights=coverRights;
    if(action==='publish'){
+     if(!data.source.trim()){
+       saveStatus.textContent='A közzétételhez töltsd ki a Forrás / hivatkozás mezőt.';
+       return;
+     }
      const missing=[];
      const addRightsIssues=(label,rights,credit)=>{const errors=window.HJImageRights.issues(rights,credit);if(errors.length)missing.push(label+': '+errors.join(' '))};
      if(picture)addRightsIssues('Borítókép',coverRights,data.imageCredit);
