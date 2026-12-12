@@ -24,10 +24,10 @@ function card(id,e,stations,all){
   shown.forEach(function(s){
     var si=h('li');var sa=h('a',null,oneLine(s.name));sa.href='/?ho='+encodeURIComponent(id)+'#m-'+encodeURIComponent(s.id);
     if(s.date)si.appendChild(h('span','hint',s.date+' '));
-    si.appendChild(sa);if(real(s.summary)&&s.id!=null&&String(s.id)&&String(s.id)!=='.'&&String(s.id)!=='..'){var detail=h('a','more','Önálló hír');detail.href='/hirek/'+encodeURIComponent(id)+'/'+encodeURIComponent(s.id);si.appendChild(document.createTextNode(' · '));si.appendChild(detail)}ul.appendChild(si);
+    si.appendChild(sa);if(real(s.summary)&&s.id!=null&&String(s.id)&&String(s.id)!=='.'&&String(s.id)!=='..'){var detail=h('a','more','önálló oldal');detail.href='/hirek/'+encodeURIComponent(id)+'/'+encodeURIComponent(s.id);si.appendChild(document.createTextNode(' ('));si.appendChild(detail);si.appendChild(document.createTextNode(')'))}ul.appendChild(si);
   });
   li.appendChild(ul);
-  if(shown.length<stations.length){var more=h('a','more','Mind a '+stations.length+' megálló →');more.href=a.href;li.appendChild(more)}
+  if(shown.length<stations.length){var more=h('a','more','Mind a '+stations.length+' megálló');more.href=a.href;li.appendChild(more)}
   return li;
 }
 

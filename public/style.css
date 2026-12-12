@@ -1,5 +1,5 @@
 :root{
-  --ground:#F4F1EA;--panel:#FFFFFF;--ink:#16181D;--muted:#5A5E66;--body:#3A3E46;--rule:#D2CDC3;
+  --ground:#F1F2F4;--panel:#FFFFFF;--ink:#16181D;--muted:#5A5E66;--body:#3A3E46;--rule:#D3D7DD;
   --accent:#005CA5;--yellow:#EDB800;--danger:#B3261E;
   --display:'Barlow Condensed','Arial Narrow','Roboto Condensed',sans-serif;
   --text:'Barlow','Helvetica Neue',Roboto,Arial,sans-serif;
@@ -69,7 +69,7 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin-top:16px}
 .card{min-width:0;overflow-wrap:anywhere;background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:16px;scroll-margin-top:16px}
 .card:target{box-shadow:0 0 0 3px var(--accent)}
-.card .date{margin:0;font:700 13px/1 var(--text);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.card .date{margin:0;font:700 14px/1.2 var(--text);color:var(--muted)}
 .card h3{margin:6px 0 8px;font:700 26px/1.05 var(--display)}
 .card p{margin:0 0 10px;color:var(--body)}
 .card .lines{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
@@ -78,9 +78,9 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(
 .flag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border:2px dashed var(--ink);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:3px}
 
 /* Instagram-hívás */
-.follow{margin:32px 0;padding:24px;border-radius:16px;background:var(--ink);color:var(--ground);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+.follow{margin:32px 0 8px;padding:20px 0 0;border-top:2px solid var(--ink);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
 .follow p{margin:0;font:700 26px/1.1 var(--display)}
-.follow a{background:var(--ground);color:var(--ink);padding:10px 18px;border-radius:999px;font-weight:700;text-decoration:none}
+.follow a{color:var(--ink);font-weight:700;text-underline-offset:4px}
 
 /* Egyszerű oldalak */
 .page{padding-block:32px}
@@ -92,16 +92,14 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(
 .foot{border-top:2px solid var(--ink);margin-top:24px}
 .foot .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding-block:18px;font-size:14px;color:var(--muted)}
 .foot a{color:var(--muted)}
+.foot .wrap>span:last-child{display:flex;flex-wrap:wrap;gap:4px 16px}
 .empty{padding:40px 0;color:var(--muted)}
 .map .empty{padding:48px 20px;text-align:center}
 .map-wait{position:relative;aspect-ratio:1080/1000}
 .map-wait svg{position:absolute;inset:0;width:100%;height:100%}
 .map-wait path{fill:none;stroke:var(--rule);stroke-width:16;stroke-linecap:round;stroke-linejoin:round}
 .map-wait circle{fill:var(--panel);stroke:var(--rule);stroke-width:7}
-.map-wait svg{animation:hj-wait 1.4s ease-in-out infinite alternate}
 .map-wait p{position:absolute;left:0;right:0;top:20px;margin:0;text-align:center;color:var(--muted);font-weight:600}
-@keyframes hj-wait{from{opacity:1}to{opacity:.45}}
-@media (prefers-reduced-motion:reduce){.map-wait svg{animation:none}}
 .map .empty p{margin:0}
 
 /* Telefonon a térkép oldalra görgethető, hogy a feliratok olvashatók maradjanak */
@@ -148,7 +146,7 @@ input,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px 
 .ed-pick select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;max-width:100%}
 .ed-status{margin:16px 0}
 .ed-status p{margin:0 0 10px}
-.ed-incoming{margin:16px 0;border-left:6px solid #005CA5}
+.ed-incoming{margin:16px 0;border:2px solid var(--accent)}
 .ed-incoming h3{margin:0 0 8px}
 .ed-incoming p{margin:0 0 12px}
 .ed-inlist{margin:0 0 12px;padding-left:20px;max-height:240px;overflow:auto}

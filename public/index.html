@@ -14,7 +14,7 @@
 <meta name="description" content="Magyarországi és nemzetközi hírek havi összefoglalója interaktív metrótérképen. A legfontosabb események röviden, forrásmegjelöléssel.">
 <meta property="og:site_name" content="Hírjárat">
 <meta property="og:title" content="Hírjárat – Magyarországi és nemzetközi hírek metrótérképen">
-<meta property="og:description" content="A témák a vonalak, a hírek a megállók. Forrással, röviden.">
+<meta property="og:description" content="A témák a vonalak, a hírek a megállók, mindegyik mellett ott a forrás.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://hirjarat.hu/">
 <link rel="canonical" href="https://hirjarat.hu/">
@@ -45,13 +45,13 @@
 </div></header>
 
 <main class="wrap">
-<div id="hj-view-switch" class="hj-switch" data-view="map" role="group" aria-label="Hírnézet"><button type="button" aria-pressed="true">Hírtérkép</button><button type="button" aria-pressed="false">Egyedi hírek</button></div><section id="hj-news-panel" class="hj-news-panel" hidden><div class="hj-news-head"><div><p class="eyebrow">Hírjárat · Folyamatosan</p><h1>Egyedi hírek</h1><p>A havi térképtől független hírek, a legújabbtól kezdve.</p></div></div><div class="hj-news-actions"><input id="hj-news-search" class="hj-news-search" type="search" aria-label="Keresés a hírekben" placeholder="Keresés a hírekben"><select id="hj-news-month" aria-label="Közzététel hónapja"><option value="">Minden hónap</option></select><select id="hj-news-category" aria-label="Téma"><option value="">Minden téma</option></select></div><p id="hj-news-status" class="hj-news-status" role="status"></p><div id="hj-news-grid" class="hj-news-grid"></div></section>
+<div id="hj-view-switch" class="hj-switch" data-view="map" role="group" aria-label="Hírnézet"><button type="button" aria-pressed="true">Hírtérkép</button><button type="button" aria-pressed="false">Egyedi hírek</button></div><section id="hj-news-panel" class="hj-news-panel" hidden><div class="hj-news-head"><div><h1>Egyedi hírek</h1><p>A havi térképtől független hírek, a legújabbtól kezdve.</p></div></div><div class="hj-news-actions"><input id="hj-news-search" class="hj-news-search" type="search" aria-label="Keresés a hírekben" placeholder="Keresés a hírekben"><select id="hj-news-month" aria-label="Közzététel hónapja"><option value="">Minden hónap</option></select><select id="hj-news-category" aria-label="Téma"><option value="">Minden téma</option></select></div><p id="hj-news-status" class="hj-news-status" role="status"></p><div id="hj-news-grid" class="hj-news-grid"></div></section>
   <section class="hero" id="hero">
-    <p class="eyebrow" id="eyebrow">Hírjárat</p>
+    <p class="eyebrow" id="eyebrow" hidden></p>
     <h1 id="title">A hónap hírei metrótérképen</h1>
     <p id="subtitle">A témák a vonalak, a hírek a megállók.</p>
     <span class="badge" id="badge" hidden></span>
-    <p class="notice older" id="older" hidden>Ez egy korábbi járat. <a id="olderLink" href="/">A legfrissebb térkép →</a></p>
+    <p class="notice older" id="older" hidden>Ez egy korábbi járat. <a id="olderLink" href="/">A legfrissebb térkép</a></p>
   </section>
 
   <section id="explorer" class="explorer" aria-label="A hónap felfedezése" tabindex="-1">
@@ -92,12 +92,12 @@
     <div class="explorer-story-head"><button id="explorerHandle" class="sheet-handle" type="button" aria-label="Hírpanel nagyítása teljes képernyőre" aria-expanded="false" aria-controls="explorerStoryBody" aria-describedby="explorerSheetHelp"><span aria-hidden="true"></span></button><p id="explorerProgress" role="status"></p><button id="explorerClose" type="button" aria-label="Hírpanel bezárása"><span aria-hidden="true">×</span></button></div>
     <p id="explorerSheetHelp" class="sr">A panel tetejét felfelé húzva teljes képernyőre nyílik, lefelé húzva bezárul. A fogantyúra koppintva is válthatsz a két méret között.</p>
     <div id="explorerStoryBody"></div>
-    <nav class="explorer-story-nav" aria-label="Hírek közötti léptetés"><button id="explorerPrev" type="button">← Előző</button><button id="explorerNext" type="button">Következő →</button></nav>
+    <nav class="explorer-story-nav" aria-label="Hírek közötti léptetés"><button id="explorerPrev" type="button">Előző</button><button id="explorerNext" type="button">Következő</button></nav>
   </aside>
   </div>
   <div class="explorer-entry" id="explorerEntry" hidden>
     <div id="explorerFeatured"></div><div id="explorerJourney"></div>
-    <a class="btn ghost" href="#megallok">Hírek időrendben ↓</a>
+    <a class="btn ghost" href="#megallok">Hírek időrendben</a>
   </div>
   </section>
 
@@ -122,7 +122,7 @@
 
 <footer class="foot"><div class="wrap">
   <span>© <span id="year">2026</span> Hírjárat</span>
-  <span><a href="rolunk.html#impresszum">Kapcsolat</a> · <a href="adatvedelem.html">Adatvédelem</a> · <a href="/feltetelek.html">Feltételek</a> · <a href="/copyright">Szerzői jogok</a> · <a href="https://www.instagram.com/hirjarat.hu/" rel="noopener">Instagram</a></span>
+  <span><a href="rolunk.html#impresszum">Kapcsolat</a> <a href="adatvedelem.html">Adatvédelem</a> <a href="/feltetelek.html">Feltételek</a> <a href="/copyright">Szerzői jogok</a> <a href="https://www.instagram.com/hirjarat.hu/" rel="noopener">Instagram</a></span>
 </div></footer>
 
 <div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="A térkép teljes képernyőn" aria-describedby="zoomGuide" hidden>

@@ -73,8 +73,8 @@ function setup(id,ed,list,info){
   var panel=h('div','reader-panel');panel.id='reader-panel';panel.hidden=true;
   var nav=h('div','reader-nav');nav.setAttribute('role','group');nav.setAttribute('aria-label','Vezetett olvasás');
   var progress=h('p','reader-progress');progress.setAttribute('role','status');
-  var prev=button('← Előző',function(){step(-1)},true);
-  var next=button('Következő →',function(){step(1)});
+  var prev=button('Előző',function(){step(-1)},true);
+  var next=button('Következő',function(){step(1)});
   var exit=button('Összes megálló',stop,true);
   [progress,prev,next,exit].forEach(function(e){nav.appendChild(e)});panel.appendChild(nav);
   var mini=h('div','reader-map');

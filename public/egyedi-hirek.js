@@ -63,7 +63,7 @@ function draw(){
     b.append(meta,title,byline,make('p','hj-excerpt',n.summary));
     if(admin){const row=make('div','hj-news-actions');row.append(button('Szerkesztés',()=>open(n)));const preview=make('a','btnlike','Olvasói szemmel');preview.href='/api/admin/individual-news/'+encodeURIComponent(n.id)+'/preview';preview.target='_blank';preview.rel='noopener noreferrer';row.append(preview);if(n.published){const a=make('a','btnlike','Élő hír');a.href=path(n);a.target='_blank';a.rel='noopener';row.append(a);const ig=make('a','btnlike','Instagram-kártya');ig.href='/api/admin/individual-news/'+encodeURIComponent(n.id)+'/instagram#instagram';ig.target='_blank';ig.rel='noopener';row.append(ig)}b.append(row)}
     else{
-      const more=make('span','hj-more','Tovább olvasom →');
+      const more=make('span','hj-more','Tovább olvasom');
       more.setAttribute('aria-hidden','true');
       b.append(more);
     }
