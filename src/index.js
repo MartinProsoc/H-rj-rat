@@ -149,7 +149,7 @@ function redirect(location, headers = {}) {
 
 function validEmail(e) { return typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
 // NFKC + láthatatlan/irányváltó vezérlőjelek nélkül, így két név nem nézhet ki ugyanúgy eltérő bájtokkal.
-function cleanName(n) { return Array.from(String(n || '').normalize('NFKC').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim()).slice(0, NAME_MAX).join('').trim(); }
+function cleanName(n) { return Array.from(String(n || '').normalize('NFKC').replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, (c) => c === '\u200d' || c === '\u200c' ? c : '').trim()).slice(0, NAME_MAX).join('').trim(); }
 function validKey(k) { return typeof k === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(k); }
 function isAdmin(env, user) {
   const list = String(env.ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
