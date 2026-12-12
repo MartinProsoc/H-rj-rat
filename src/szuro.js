@@ -28,8 +28,13 @@ const EMAIL_RE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
 const TEL_RE = /(?:\+36|06)[\s\/-]?\d{1,2}[\s\/-]?\d{3}[\s-]?\d{3,4}/;
 
 // Kisbetű, ékezet nélkül, a gyakori trükkök (k.u.r.v.a, kuuurva, 4 = a, 0 = o) kiegyenlítésével.
+// Unicode-trükkök ellen: a teljes szélességű/díszes betűk (NFKC), a láthatatlan jelek és a latinra
+// hasonlító cirill/görög betűk (pl. cirill „а” az „admin”-ban) is a sima latin alakra esnek.
+const HASONMAS = { а: 'a', в: 'b', е: 'e', ё: 'e', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't', у: 'y', х: 'x', і: 'i', ї: 'i', ј: 'j', ѕ: 's', ԁ: 'd', ɡ: 'g', ı: 'i', α: 'a', β: 'b', ε: 'e', η: 'n', ι: 'i', κ: 'k', ν: 'v', ο: 'o', ρ: 'p', τ: 't', υ: 'u', χ: 'x', ς: 's' };
 function normalize(text) {
-  return String(text || '').toLowerCase()
+  return String(text || '').normalize('NFKC').toLowerCase()
+    .replace(/[\p{Cc}\p{Cf}]/gu, '')
+    .replace(/[\u0370-\u03ff\u0400-\u04ff\u0500-\u052f\u0131\u0261]/g, (c) => HASONMAS[c] || c)
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[0134@$5]/g, (c) => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', '@': 'a', $: 's', 5: 's' })[c])
     .replace(/([a-z])\1{2,}/g, '$1');
