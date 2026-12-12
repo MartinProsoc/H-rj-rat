@@ -25,7 +25,7 @@ function render(data,id,ids){
   if(window.HJJourney)HJJourney.reset();
   var ed=data.editions[id];
   $('older').hidden=id===ids[0];
-  $('eyebrow').textContent=real(ed.eyebrow)||'Hírjárat · '+ed.year;
+  $('eyebrow').textContent=real(ed.eyebrow);
   $('title').textContent=real(ed.title)||(ed.month+' vonalai');
   document.title=new URLSearchParams(location.search).get('ho')===id ? ed.year+'. '+String(ed.month||'').toLowerCase()+' hírei metrótérképen | Hírjárat' : 'Hírjárat – Magyarországi és nemzetközi hírek metrótérképen';
   var subtitle=real(ed.subtitle).replace(/^\s*\d+\s+vonal\s*·\s*(?=\d+\s+megálló)/i,'');
@@ -57,7 +57,7 @@ function render(data,id,ids){
       summaries.push(summary);c.appendChild(summary);
     }
     var src=real(s.source);if(src)c.appendChild(sourceLine(src));
-    if(sum&&s.id!=null&&String(s.id)&&String(s.id)!=='.'&&String(s.id)!=='..'){var detail=h('a','more','A hír önálló oldala →');detail.href='/hirek/'+encodeURIComponent(id)+'/'+encodeURIComponent(s.id);var p=h('p');p.appendChild(detail);c.appendChild(p)}
+    if(sum&&s.id!=null&&String(s.id)&&String(s.id)!=='.'&&String(s.id)!=='..'){var detail=h('a','more','A hír önálló oldala');detail.href='/hirek/'+encodeURIComponent(id)+'/'+encodeURIComponent(s.id);var p=h('p');p.appendChild(detail);c.appendChild(p)}
     followupCards.set(String(s.id),c);
     cards.appendChild(c);
   });
@@ -140,13 +140,13 @@ function buildSocial(edition,s,saved,comments){
   var addItem=function(c){
     var li=h('li');
     var head=h('p','cmeta');head.appendChild(h('b',null,c.name));
-    var roles={admin:['Adminisztrátor','★'],editor:['Szerkesztő','✎'],moderator:['Moderátor','⬟'],editor_moderator:['Szerkesztő és moderátor','✦']};
+    var roles={admin:['Adminisztrátor','★'],editor:['Szerkesztő','✎'],moderator:['Moderátor','⬟'],editor_moderator:['Szerkesztő és moderátor','✎⬟']};
     if(Object.prototype.hasOwnProperty.call(roles,c.role)){
       var role=roles[c.role],badge=h('span','staff-badge staff-'+c.role);badge.title=role[0];
       var symbol=h('span','staff-symbol',role[1]);symbol.setAttribute('aria-hidden','true');
       badge.append(symbol,document.createTextNode(role[0]));head.appendChild(badge);
     }
-    head.appendChild(document.createTextNode(' · '+HJ.fmtDate(c.createdAt)));
+    head.appendChild(document.createTextNode(', '+HJ.fmtDate(c.createdAt)));
     li.appendChild(head);li.appendChild(h('p','cbody',c.body));
     var acts=h('p','cacts');
     if(c.mine||(social.user&&social.user.canModerate)){

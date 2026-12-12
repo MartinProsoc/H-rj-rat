@@ -69,9 +69,9 @@ function enhance(ed,id,list,info){
     var li=h('li'),b=h('button','topic-filter');b.type='button';b.dataset.line=line?line.id:'';
     if(line)b.appendChild(HJMap.codeChip(line));b.appendChild(document.createTextNode(label));
     b.addEventListener('click',function(){filter(line&&selected!==line.id?line.id:null)});li.appendChild(b);legend.appendChild(li);
-    if(mobileTopic){var option=h('option',null,(line?(line.code?line.code+' · ':''):'')+label);option.value=line?line.id:'';mobileTopic.appendChild(option)}
+    if(mobileTopic){var option=h('option',null,(line?(line.code?line.code+' ':''):'')+label);option.value=line?line.id:'';mobileTopic.appendChild(option)}
   }
-  filterButton(null,'Minden téma');ed.lines.forEach(function(l){var count=list.filter(function(s){return (info.mem[s.id]||[]).indexOf(l.id)>=0}).length;filterButton(l,l.name+' · '+count)});
+  filterButton(null,'Minden téma');ed.lines.forEach(function(l){var count=list.filter(function(s){return (info.mem[s.id]||[]).indexOf(l.id)>=0}).length;filterButton(l,l.name+' ('+count+')')});
   if(mobileTopic)mobileTopic.onchange=function(){filter(mobileTopic.value||null)};
   list.forEach(function(s){
     var card=document.getElementById('m-'+s.id);

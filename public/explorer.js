@@ -75,7 +75,7 @@ function select(id,focus,update){
   restore();state.selected=String(s.id);
   var card=$('m-'+s.id);if(!card)return false;
   var placeholder=h('div','explorer-placeholder');
-  var link=h('a',null,String(s.name).replace(/\n/g,' ')+' →');link.href='#m-'+s.id;
+  var link=h('a',null,String(s.name).replace(/\n/g,' '));link.href='#m-'+s.id;
   link.addEventListener('click',function(e){if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();select(s.id,true,true)});
   placeholder.appendChild(h('p','hint','A térkép mellett olvasod'));placeholder.appendChild(link);
   card.before(placeholder);state.placeholder=placeholder;state.card=card;
@@ -86,7 +86,7 @@ function select(id,focus,update){
   $('explorerProgress').textContent=(index<0?'Másik téma':(index+1)+' / '+items.length+' megálló')+(window.HJJourney&&HJJourney.isActive()?' · Vezetett utazás':'');
   var guided=window.HJJourney&&HJJourney.isActive(),last=index===items.length-1;
   $('explorerPrev').disabled=index<=0;$('explorerNext').disabled=index<0||(last&&!guided);
-  $('explorerNext').textContent=guided&&last?'Befejezés':'Következő →';
+  $('explorerNext').textContent=guided&&last?'Befejezés':'Következő';
   highlight();
   if(update){var u=new URL(location.href);u.searchParams.set('ho',state.id);u.hash='m-'+s.id;history.replaceState(history.state,'',u)}
   if(focus){var title=card.querySelector('h3');title.tabIndex=-1;title.focus({preventScroll:true});$('explorerStoryBody').scrollTop=0}
