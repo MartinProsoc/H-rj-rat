@@ -140,7 +140,7 @@ function buildSocial(edition,s,saved,comments){
   var addItem=function(c){
     var li=h('li');
     var head=h('p','cmeta');head.appendChild(h('b',null,c.name));
-    var roles={admin:['Adminisztrátor','★'],editor:['Szerkesztő','✎'],moderator:['Moderátor','⬟'],editor_moderator:['Szerkesztő és moderátor','✎']};
+    var roles={admin:['Adminisztrátor','★'],editor:['Szerkesztő','✎'],moderator:['Moderátor','⬟'],editor_moderator:['Szerkesztő és moderátor','✎⬟']};
     if(Object.prototype.hasOwnProperty.call(roles,c.role)){
       var role=roles[c.role],badge=h('span','staff-badge staff-'+c.role);badge.title=role[0];
       var symbol=h('span','staff-symbol',role[1]);symbol.setAttribute('aria-hidden','true');

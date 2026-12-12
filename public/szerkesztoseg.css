@@ -110,7 +110,6 @@
   .hj-team-story{flex-wrap:wrap}
   .hj-team-thumbnail{width:100%;max-width:360px}
   .hj-team-story-copy{flex-basis:100%}
-  .hj-team-story>.hj-team-arrow{display:none}
 }
 
 #teamStatus:empty,.hj-team-grid:empty{display:none}
